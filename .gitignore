@@ -1,0 +1,7 @@
+Builds/
+build/
+*.vst3
+*.exe
+*.dll
+*.obj
+.vs/
