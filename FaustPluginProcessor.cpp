@@ -113977,44 +113977,6 @@ public:
         new ToggleItem(this, slot->zone, button, std::move(onToggleSync));
     }
 
-    void bindMomentaryButton(const juce::String& label, juce::Button& button, std::function<void(bool)> onStateSync = nullptr)
-    {
-        const ParamSlot* slot = findSlot(label);
-        if (slot == nullptr || slot->zone == nullptr) return;
-
-        button.setClickingTogglesState(false);
-        if (onStateSync) onStateSync(*slot->zone >= FAUSTFLOAT(0.5));
-
-        class MomentaryItem : public uiItem, private juce::Button::Listener {
-        public:
-            MomentaryItem(GUI* gui, FAUSTFLOAT* zone, juce::Button& b, std::function<void(bool)> cb)
-                : uiItem(gui, zone), fButton(b), fCallback(std::move(cb))
-            {
-                fCache = *zone;
-                fButton.addListener(this);
-            }
-            ~MomentaryItem() override { fButton.removeListener(this); }
-            void reflectZone() override
-            {
-                FAUSTFLOAT v = *fZone;
-                fCache = v;
-                if (fCallback) fCallback(v >= FAUSTFLOAT(0.5));
-            }
-            void buttonClicked(juce::Button*) override {}
-            void buttonStateChanged(juce::Button* b) override
-            {
-                const bool down = b->isDown();
-                modifyZone(down ? FAUSTFLOAT(1) : FAUSTFLOAT(0));
-                if (fCallback) fCallback(down);
-            }
-        private:
-            juce::Button& fButton;
-            std::function<void(bool)> fCallback;
-        };
-
-        new MomentaryItem(this, slot->zone, button, std::move(onStateSync));
-    }
-
 private:
     std::map<juce::String, ParamSlot> fSlots;
 };
@@ -114410,19 +114372,18 @@ private:
     // Top bar controls
     juce::Label fTitleLabel;
     juce::Label fSubtitleLabel;
-    juce::TextButton fGateButton{ "GATE" };
     juce::TextButton fLoopButton{ "LOOP" };
-    juce::TextButton fReverseButton{ "REV" };
+    juce::TextButton fReverseButton{ "REVERSE" };
 
     // Center waveform section
     juce::Label fWaveSectionLabel;
     juce::Label fWaveRangeLabel;
     WaveformDisplayComponent fWaveformDisplay;
-    LinearSliderControl fStartSlider{ "Start point sample", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-    LinearSliderControl fEndSlider{ "End point sample", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-    LinearSliderControl fSpeedSlider{ "Vitesse lecture %", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + "x"; } };
+    LinearSliderControl fStartSlider{ "Debut (Start)", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+    LinearSliderControl fEndSlider{ "Fin (End)", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+    LinearSliderControl fSpeedSlider{ "Vitesse lecture", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + "x"; } };
 
-    // Bottom 3 section cards
+    // Bottom 3 balanced section cards (3 knobs each)
     juce::Label fEnvCardTitle;
     EnvelopePreviewComponent fEnvelopePreview;
     RotaryKnobControl fGrainSizeKnob{ "Taille", ReaperTheme::accentAmber, [](double v) { return juce::String(v, 1) + " ms"; } };
@@ -114430,17 +114391,14 @@ private:
     RotaryKnobControl fGrainReleaseKnob{ "Release", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
 
     juce::Label fSprayCardTitle;
-    RotaryKnobControl fTrigFreqKnob{ "Trig Freq", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " Hz"; } };
+    RotaryKnobControl fTrigFreqKnob{ "Trigger", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " Hz"; } };
     RotaryKnobControl fSprayRateKnob{ "Spray Rate", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
     RotaryKnobControl fJitterPosKnob{ "Jitter Pos", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v)) + " smp"; } };
 
     juce::Label fPitchCardTitle;
-    juce::Label fPitchFooterLabel;
-    RotaryKnobControl fPitchSemiKnob{ "Semi", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " st"; } };
-    RotaryKnobControl fPitchCentKnob{ "Cent", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " ct"; } };
-    RotaryKnobControl fFreqKnob{ "Freq", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v)) + " Hz"; } };
+    RotaryKnobControl fPitchSemiKnob{ "Demi-tons", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " st"; } };
+    RotaryKnobControl fPitchCentKnob{ "Cents", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " ct"; } };
     RotaryKnobControl fStereoKnob{ "Stereo", juce::Colour(0xff6bb29d), [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-    RotaryKnobControl fGainKnob{ "Gain", juce::Colour(0xff6bb29d), [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
 
     uint64_t fKnownWaveformVersion = 0;
 
@@ -115162,12 +115120,12 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor(FaustPlugInAudi
 #endif
 
     // Top bar labels
-    fTitleLabel.setText("mon_granulaire_sprayrate", juce::dontSendNotification);
+    fTitleLabel.setText("Mon Granulaire SprayRate", juce::dontSendNotification);
     fTitleLabel.setFont(ReaperTheme::makeFont(15.0f, true));
     fTitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textPrimary);
     addAndMakeVisible(fTitleLabel);
 
-    fSubtitleLabel.setText("Granular Engine - 4 Voices - Soundfile", juce::dontSendNotification);
+    fSubtitleLabel.setText("Polyphonique MIDI - 4 flux paralleles", juce::dontSendNotification);
     fSubtitleLabel.setFont(ReaperTheme::makeFont(11.5f));
     fSubtitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
     addAndMakeVisible(fSubtitleLabel);
@@ -115188,7 +115146,7 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor(FaustPlugInAudi
     addAndMakeVisible(fSoundfileLabel);
 #endif
 
-    // Transport buttons
+    // Playback mode toggles (gate, gain and freq are MIDI-driven and intentionally hidden)
     auto styleButton = [](juce::TextButton& btn, juce::Colour bg, juce::Colour border, juce::Colour txt) {
         btn.setColour(juce::TextButton::buttonColourId, bg);
         btn.setColour(juce::TextButton::buttonOnColourId, bg);
@@ -115196,17 +115154,6 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor(FaustPlugInAudi
         btn.setColour(juce::TextButton::textColourOffId, txt);
         btn.setColour(juce::TextButton::textColourOnId, txt);
     };
-
-    styleButton(fGateButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-    addAndMakeVisible(fGateButton);
-    fParamBinder.bindMomentaryButton("gate", fGateButton, [this, styleButton](bool down) {
-        if (down) {
-            styleButton(fGateButton, ReaperTheme::accentGreenBtn, ReaperTheme::accentTealHi, juce::Colours::white);
-        } else {
-            styleButton(fGateButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-        }
-        fGateButton.repaint();
-    });
 
     styleButton(fLoopButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
     addAndMakeVisible(fLoopButton);
@@ -115258,8 +115205,8 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor(FaustPlugInAudi
     fParamBinder.bindSlider("End point sample", fEndSlider.getSlider(), syncVisuals);
     fParamBinder.bindSlider("vitesse lecture %", fSpeedSlider.getSlider());
 
-    // Bottom cards
-    fEnvCardTitle.setText("ENVELOPPE GRAIN", juce::dontSendNotification);
+    // Bottom 3 balanced cards
+    fEnvCardTitle.setText("1. ENVELOPPE GRAIN", juce::dontSendNotification);
     fEnvCardTitle.setFont(ReaperTheme::makeFont(11.5f, true));
     fEnvCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentAmber);
     addAndMakeVisible(fEnvCardTitle);
@@ -115272,7 +115219,7 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor(FaustPlugInAudi
     fParamBinder.bindSlider("grain attaque %", fGrainAttackKnob.getSlider(), syncVisuals);
     fParamBinder.bindSlider("grain release %", fGrainReleaseKnob.getSlider(), syncVisuals);
 
-    fSprayCardTitle.setText("SPRAY & JITTER", juce::dontSendNotification);
+    fSprayCardTitle.setText("2. DENSITE & SPRAY", juce::dontSendNotification);
     fSprayCardTitle.setFont(ReaperTheme::makeFont(11.5f, true));
     fSprayCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentTealHi);
     addAndMakeVisible(fSprayCardTitle);
@@ -115284,26 +115231,17 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor(FaustPlugInAudi
     fParamBinder.bindSlider("Depth spray rate", fSprayRateKnob.getSlider());
     fParamBinder.bindSlider("Depth jitter position", fJitterPosKnob.getSlider(), syncVisuals);
 
-    fPitchCardTitle.setText("PITCH & SORTIE", juce::dontSendNotification);
+    fPitchCardTitle.setText("3. PITCH & STEREO", juce::dontSendNotification);
     fPitchCardTitle.setFont(ReaperTheme::makeFont(11.5f, true));
     fPitchCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentBlue);
     addAndMakeVisible(fPitchCardTitle);
 
-    fPitchFooterLabel.setText("Sortie L/R - 4 flux paralleles", juce::dontSendNotification);
-    fPitchFooterLabel.setFont(ReaperTheme::makeFont(11.0f));
-    fPitchFooterLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
-    addAndMakeVisible(fPitchFooterLabel);
-
     addAndMakeVisible(fPitchSemiKnob);
     addAndMakeVisible(fPitchCentKnob);
-    addAndMakeVisible(fFreqKnob);
     addAndMakeVisible(fStereoKnob);
-    addAndMakeVisible(fGainKnob);
     fParamBinder.bindSlider("pitch_semitone", fPitchSemiKnob.getSlider());
     fParamBinder.bindSlider("pitch_cent", fPitchCentKnob.getSlider());
-    fParamBinder.bindSlider("freq", fFreqKnob.getSlider());
     fParamBinder.bindSlider("grain_stereo", fStereoKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("gain", fGainKnob.getSlider());
 
     // Initial waveform peaks & readouts
 #if defined(SOUNDFILE)
@@ -115357,9 +115295,7 @@ void FaustPlugInAudioProcessorEditor::updateWindowHeaderReadout()
     fJitterPosKnob.updateReadout();
     fPitchSemiKnob.updateReadout();
     fPitchCentKnob.updateReadout();
-    fFreqKnob.updateReadout();
     fStereoKnob.updateReadout();
-    fGainKnob.updateReadout();
 }
 
 void FaustPlugInAudioProcessorEditor::timerCallback()
@@ -115571,10 +115507,8 @@ void FaustPlugInAudioProcessorEditor::resized()
     fTitleLabel.setBounds(titleArea.removeFromTop(20));
     fSubtitleLabel.setBounds(titleArea);
 
-    auto rightTransport = topInner.removeFromRight(174);
-    fGateButton.setBounds(rightTransport.removeFromLeft(58));
-    rightTransport.removeFromLeft(6);
-    fLoopButton.setBounds(rightTransport.removeFromLeft(58));
+    auto rightTransport = topInner.removeFromRight(158);
+    fLoopButton.setBounds(rightTransport.removeFromLeft(76));
     rightTransport.removeFromLeft(6);
     fReverseButton.setBounds(rightTransport);
 
@@ -115612,49 +115546,38 @@ void FaustPlugInAudioProcessorEditor::resized()
     sliderRow.removeFromLeft(gap);
     fSpeedSlider.setBounds(sliderRow);
 
-    // Bottom 3 cards
+    // Bottom 3 equal-width cards (3x3 symmetrical knobs)
     const int cardGap = 12;
-    const int totalW = bottomRow.getWidth() - cardGap * 2;
-    const int envW = totalW * 32 / 100;
-    const int sprayW = totalW * 31 / 100;
-    fEnvCardBounds = bottomRow.removeFromLeft(envW);
+    const int cardW = (bottomRow.getWidth() - cardGap * 2) / 3;
+    fEnvCardBounds = bottomRow.removeFromLeft(cardW);
     bottomRow.removeFromLeft(cardGap);
-    fSprayCardBounds = bottomRow.removeFromLeft(sprayW);
+    fSprayCardBounds = bottomRow.removeFromLeft(cardW);
     bottomRow.removeFromLeft(cardGap);
     fPitchCardBounds = bottomRow;
 
-    // Card 1: Enveloppe Grain
-    auto envInner = fEnvCardBounds.reduced(12, 8);
-    auto envHead = envInner.removeFromTop(24);
-    fEnvelopePreview.setBounds(envHead.removeFromRight(92));
-    fEnvCardTitle.setBounds(envHead);
-    envInner.removeFromTop(10);
-    const int envKnobW = envInner.getWidth() / 3;
-    fGrainSizeKnob.setBounds(envInner.removeFromLeft(envKnobW).reduced(2, 6));
-    fGrainAttackKnob.setBounds(envInner.removeFromLeft(envKnobW).reduced(2, 6));
-    fGrainReleaseKnob.setBounds(envInner.reduced(2, 6));
+    auto layoutThreeKnobCard = [](const juce::Rectangle<int>& card, juce::Label& titleLabel,
+                                  juce::Component* headerRight,
+                                  RotaryKnobControl& k1, RotaryKnobControl& k2, RotaryKnobControl& k3)
+    {
+        auto inner = card.reduced(12, 8);
+        auto head = inner.removeFromTop(24);
+        if (headerRight != nullptr) {
+            headerRight->setBounds(head.removeFromRight(92));
+        }
+        titleLabel.setBounds(head);
+        inner.removeFromTop(10);
+        const int kw = inner.getWidth() / 3;
+        k1.setBounds(inner.removeFromLeft(kw).reduced(2, 6));
+        k2.setBounds(inner.removeFromLeft(kw).reduced(2, 6));
+        k3.setBounds(inner.reduced(2, 6));
+    };
 
-    // Card 2: Spray & Jitter
-    auto sprayInner = fSprayCardBounds.reduced(12, 8);
-    fSprayCardTitle.setBounds(sprayInner.removeFromTop(24));
-    sprayInner.removeFromTop(10);
-    const int sprayKnobW = sprayInner.getWidth() / 3;
-    fTrigFreqKnob.setBounds(sprayInner.removeFromLeft(sprayKnobW).reduced(2, 6));
-    fSprayRateKnob.setBounds(sprayInner.removeFromLeft(sprayKnobW).reduced(2, 6));
-    fJitterPosKnob.setBounds(sprayInner.reduced(2, 6));
-
-    // Card 3: Pitch & Sortie
-    auto pitchInner = fPitchCardBounds.reduced(12, 8);
-    fPitchCardTitle.setBounds(pitchInner.removeFromTop(24));
-    fPitchFooterLabel.setBounds(pitchInner.removeFromBottom(18));
-    pitchInner.removeFromTop(6);
-    const int pitchKnobW = pitchInner.getWidth() / 5;
-    auto knobArea = pitchInner.reduced(0, 6);
-    fPitchSemiKnob.setBounds(knobArea.removeFromLeft(pitchKnobW).reduced(1, 4));
-    fPitchCentKnob.setBounds(knobArea.removeFromLeft(pitchKnobW).reduced(1, 4));
-    fFreqKnob.setBounds(knobArea.removeFromLeft(pitchKnobW).reduced(1, 4));
-    fStereoKnob.setBounds(knobArea.removeFromLeft(pitchKnobW).reduced(1, 4));
-    fGainKnob.setBounds(knobArea.reduced(1, 4));
+    layoutThreeKnobCard(fEnvCardBounds, fEnvCardTitle, &fEnvelopePreview,
+                        fGrainSizeKnob, fGrainAttackKnob, fGrainReleaseKnob);
+    layoutThreeKnobCard(fSprayCardBounds, fSprayCardTitle, nullptr,
+                        fTrigFreqKnob, fSprayRateKnob, fJitterPosKnob);
+    layoutThreeKnobCard(fPitchCardBounds, fPitchCardTitle, nullptr,
+                        fPitchSemiKnob, fPitchCentKnob, fStereoKnob);
 }
 
 #endif
