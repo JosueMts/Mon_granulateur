@@ -116457,24 +116457,24 @@ class FaustPlugInAudioProcessorEditor : public juce::AudioProcessorEditor
         juce::Label fWaveSectionLabel;
         juce::Label fWaveRangeLabel;
         WaveformDisplayComponent fWaveformDisplay;
-        LinearSliderControl fStartSlider{ "Debut (Start)", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        LinearSliderControl fEndSlider{ "Fin (End)", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        LinearSliderControl fSpeedSlider{ "Vitesse lecture", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + "x"; } };
+        LinearSliderControl fStartSlider{ "Start", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        LinearSliderControl fEndSlider{ "End", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        LinearSliderControl fSpeedSlider{ "Scan Speed", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + "x"; } };
 
         // Card 1: Grain Envelope
         juce::Label fEnvCardTitle;
         EnvelopePreviewComponent fEnvelopePreview;
-        RotaryKnobControl fGrainSizeKnob{ "Taille", ReaperTheme::accentAmber, [](double v) { return juce::String(v, 1) + " ms"; } };
-        RotaryKnobControl fGrainAttackKnob{ "Attaque", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fGrainSizeKnob{ "Size", ReaperTheme::accentAmber, [](double v) { return juce::String(v, 1) + " ms"; } };
+        RotaryKnobControl fGrainAttackKnob{ "Attack", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
         RotaryKnobControl fGrainReleaseKnob{ "Release", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fRandGrainSizeKnob{ "Rand Size", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fRandGrainSizeKnob{ "Size Jitter", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
 
         // Card 2: Density & Spray
         juce::Label fSprayCardTitle;
         RotaryKnobControl fTrigFreqKnob{ "Trigger", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " Hz"; } };
-        RotaryKnobControl fSprayRateKnob{ "Spray Rate", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fJitterPosKnob{ "Jitter Pos", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v)) + " smp"; } };
-        RotaryKnobControl fPitchJitterKnob{ "Pitch Jit", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " st"; } };
+        RotaryKnobControl fSprayRateKnob{ "Spray", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fJitterPosKnob{ "Pos. Jitter", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v)) + " smp"; } };
+        RotaryKnobControl fPitchJitterKnob{ "Pitch Jitter", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " st"; } };
 
         // Card 3: One-shot ADSR Envelope & Fades
         juce::Label fAdsrCardTitle;
@@ -116488,10 +116488,10 @@ class FaustPlugInAudioProcessorEditor : public juce::AudioProcessorEditor
 
         // Card 4: Pitch, Stereo & Master Volume
         juce::Label fPitchCardTitle;
-        RotaryKnobControl fPitchSemiKnob{ "Demi-tons", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " st"; } };
-        RotaryKnobControl fPitchCentKnob{ "Cents", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " ct"; } };
-        RotaryKnobControl fStereoKnob{ "Stereo", juce::Colour(0xff6bb29d), [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fRandVolKnob{ "Rand Vol", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fPitchSemiKnob{ "Semitone", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " st"; } };
+        RotaryKnobControl fPitchCentKnob{ "Detune", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " ct"; } };
+        RotaryKnobControl fStereoKnob{ "Spread", juce::Colour(0xff6bb29d), [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fRandVolKnob{ "Vol. Jitter", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
         RotaryKnobControl fVolumeKnob{ "Volume", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
 
         // Declared after widgets so its items unregister slider/button listeners before widgets are destroyed
@@ -117243,7 +117243,7 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
     fMidiTransposeButton.setTooltip("Active ou desactive la transposition selon la hauteur des notes MIDI");
     addAndMakeVisible(fMidiTransposeButton);
     fParamBinder.bindToggleButton("Midi notes transposition on/off", fMidiTransposeButton, [this, styleButton](bool on) {
-        fMidiTransposeButton.setButtonText(on ? "MIDI: ON" : "MIDI: OFF");
+        fMidiTransposeButton.setButtonText(on ? "Midi pitch: on" : "Midi pitch: off");
         if (on) {
             styleButton(fMidiTransposeButton, juce::Colour(0xff2e465c), ReaperTheme::accentBlue, ReaperTheme::textPrimary);
         } else {
