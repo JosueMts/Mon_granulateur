@@ -7,6 +7,18 @@ Compilation options: -a C:\Program Files\Faust\share\faust/juce/juce-plugin.cpp 
 #ifndef  __mydsp_H__
 #define  __mydsp_H__
 
+#ifndef NOMINMAX
+#define NOMINMAX 1
+#endif
+
+#ifndef MIDICTRL
+#define MIDICTRL 1
+#endif
+
+#ifndef SOUNDFILE
+#define SOUNDFILE 1
+#endif
+
 /************************************************************************
  FAUST Architecture File
  Copyright (C) 2016 GRAME, Centre National de Creation Musicale
@@ -36,6 +48,8 @@ Compilation options: -a C:\Program Files\Faust\share\faust/juce/juce-plugin.cpp 
 #include <assert.h>
 #include <map>
 #include <vector>
+#include <atomic>
+#include <functional>
 
 #if JUCE_WINDOWS
 #define JUCE_CORE_INCLUDE_NATIVE_HEADERS 1
@@ -9163,6 +9177,12 @@ static void buildManagerGlue(MemoryManagerGlue* glue, dsp_memory_manager* manage
 // turned 'std::snprintf' into a non-existent 'std::_snprintf'.
 #ifdef _WIN32
 #include <windows.h>
+#ifdef min
+#undef min
+#endif
+#ifdef max
+#undef max
+#endif
 #define STRDUP _strdup
 #else
 #define STRDUP strdup
@@ -27335,6 +27355,12 @@ IMPLEMENTATION
 
 #if defined(MA_WIN32)
     #include <windows.h>
+    #ifdef min
+    #undef min
+    #endif
+    #ifdef max
+    #undef max
+    #endif
 
     /*
     There's a possibility that WIN32_LEAN_AND_MEAN has been defined which will exclude some symbols
@@ -110424,6 +110450,12 @@ inline double GetCurrentTimeInUsec()
 
 #if _WIN32
 #include <windows.h>
+#ifdef min
+#undef min
+#endif
+#ifdef max
+#undef max
+#endif
 inline double GetCurrentTimeInUsec(void)
 {
     LARGE_INTEGER time;
@@ -111588,7 +111620,7 @@ struct mydsp : public base_dsp {
 		m->declare("name", "Granulateur_v2");
 		m->declare("noises.lib/name", "Faust Noise Generator Library");
 		m->declare("noises.lib/version", "1.9.3");
-		m->declare("options", "[midi:on][nvoices:1]");
+		m->declare("options", "[midi:on][nvoices:8]");
 		m->declare("oscillators.lib/name", "Faust Oscillator Library");
 		m->declare("oscillators.lib/version", "1.9.6");
 		m->declare("platform.lib/name", "Generic Platform Library");
@@ -116848,12 +116880,31 @@ class FaustPlugInAudioProcessor : public juce::AudioProcessor, private juce::Tim
         // current settings, kept here to survive the editor; not saved with the state
         juce::File fPresetsFile;
     #endif
-
-    private:
+    #if defined(SOUNDFILE)
+        struct WaveformPeak {
+            float minVal = 0.0f;
+            float maxVal = 0.0f;
+        };
+        bool loadSoundfileFromFile(const juce::File& file, juce::String& errorMessage);
+        juce::String getLoadedSoundfileName() const;
+        juce::File getLoadedSoundfileFile() const;
+        void getWaveformPeaks(std::vector<WaveformPeak>& outPeaks, uint64_t& outVersion) const;
+    #endif
     
+    private:
+        
         template <typename FloatType>
         void process (juce::AudioBuffer<FloatType>& buffer, juce::MidiBuffer& midiMessages);
-    
+    #if defined(SOUNDFILE)
+        void updateWaveformPeaksFromSoundfile(const Soundfile* sf);
+        std::atomic<Soundfile*> fPendingSoundfile { nullptr };
+        std::vector<std::shared_ptr<Soundfile>> fLoadedSoundfiles;
+        juce::String fLoadedSoundfilePath;
+        mutable juce::CriticalSection fWaveformLock;
+        std::vector<WaveformPeak> fWaveformPeaks;
+        std::atomic<uint64_t> fWaveformVersion { 0 };
+    #endif
+        
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FaustPlugInAudioProcessor)
     
 };
@@ -116861,13 +116912,695 @@ class FaustPlugInAudioProcessor : public juce::AudioProcessor, private juce::Tim
 #endif
 
 #if !defined(FAUST_CUSTOM_EDITOR)
+#ifndef PLUGIN_MAGIC
+namespace ReaperTheme {
+    inline juce::Font makeFont(float size, bool bold = false, bool mono = false)
+    {
+#if JUCE_MAJOR_VERSION >= 8
+        auto opts = juce::FontOptions(size);
+        if (mono) opts = opts.withName(juce::Font::getDefaultMonospacedFontName());
+        if (bold) opts = opts.withStyle("Bold");
+        return juce::Font(opts);
+#else
+        juce::Font f(mono ? juce::Font::getDefaultMonospacedFontName() : juce::Font::getDefaultSansSerifFontName(),
+                     size, bold ? juce::Font::bold : juce::Font::plain);
+        return f;
+#endif
+    }
+
+    static const juce::Colour bgWindow       { 0xff2b2e31 };
+    static const juce::Colour bgToolbar      { 0xff33363a };
+    static const juce::Colour bgPanel        { 0xff26292c };
+    static const juce::Colour bgInset        { 0xff1b1d1f };
+    static const juce::Colour borderMain     { 0xff45494f };
+    static const juce::Colour borderSubtle   { 0xff3a3e44 };
+    static const juce::Colour borderSep      { 0xff35393e };
+    static const juce::Colour dialBody       { 0xff383c40 };
+    static const juce::Colour dialRim        { 0xff52575e };
+    static const juce::Colour dialTrack      { 0xff191b1d };
+    static const juce::Colour textPrimary    { 0xffe4e6e9 };
+    static const juce::Colour textLabel      { 0xffd0d3d6 };
+    static const juce::Colour textMuted      { 0xff9ba0a6 };
+    static const juce::Colour accentTeal     { 0xff5ca691 };
+    static const juce::Colour accentTealHi   { 0xff7dc4af };
+    static const juce::Colour accentAmber    { 0xffc99a4e };
+    static const juce::Colour accentBlue     { 0xff7aa3cc };
+    static const juce::Colour accentRed      { 0xff8a4646 };
+    static const juce::Colour accentGreenBtn { 0xff3f8e72 };
+}
+
+/** Minimal REAPER-inspired LookAndFeel for rotary dials, linear faders and flat buttons. */
+class ReaperGranularLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                          float sliderPosProportional, float rotaryStartAngle,
+                          float rotaryEndAngle, juce::Slider& slider) override
+    {
+        const float boundsSize = static_cast<float>(juce::jmin(width, height));
+        const float cx = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
+        const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+        const float arcR = boundsSize * 0.5f - 3.0f;
+        const float dialR = juce::jmax(6.0f, arcR - 4.5f);
+
+        juce::Path bgArc;
+        bgArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+        g.setColour(ReaperTheme::dialTrack);
+        g.strokePath(bgArc, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        const float angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
+        if (sliderPosProportional > 0.005f) {
+            juce::Path valArc;
+            valArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, angle, true);
+            g.setColour(slider.findColour(juce::Slider::rotarySliderFillColourId));
+            g.strokePath(valArc, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        const juce::Rectangle<float> dialBounds(cx - dialR, cy - dialR, dialR * 2.0f, dialR * 2.0f);
+        g.setColour(ReaperTheme::dialBody);
+        g.fillEllipse(dialBounds);
+        g.setColour(ReaperTheme::dialRim);
+        g.drawEllipse(dialBounds, 1.2f);
+
+        const float sinA = std::sin(angle);
+        const float cosA = -std::cos(angle);
+        const float r1 = dialR * 0.28f;
+        const float r2 = dialR * 0.80f;
+        g.setColour(ReaperTheme::textPrimary);
+        g.drawLine(cx + sinA * r1, cy + cosA * r1, cx + sinA * r2, cy + cosA * r2, 2.0f);
+    }
+
+    void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
+                          float sliderPos, float /*minSliderPos*/, float /*maxSliderPos*/,
+                          const juce::Slider::SliderStyle /*style*/, juce::Slider& slider) override
+    {
+        const float trackH = 6.0f;
+        const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+        const float trackY = cy - trackH * 0.5f;
+        const float left = static_cast<float>(x) + 5.0f;
+        const float trackW = juce::jmax(10.0f, static_cast<float>(width) - 10.0f);
+
+        g.setColour(ReaperTheme::bgInset);
+        g.fillRoundedRectangle(left, trackY, trackW, trackH, 2.0f);
+        g.setColour(ReaperTheme::borderSubtle);
+        g.drawRoundedRectangle(left, trackY, trackW, trackH, 2.0f, 1.0f);
+
+        const float clampedPos = juce::jlimit(left, left + trackW, sliderPos);
+        const float fillW = clampedPos - left;
+        if (fillW > 1.0f) {
+            g.setColour(slider.findColour(juce::Slider::trackColourId));
+            g.fillRoundedRectangle(left, trackY, fillW, trackH, 2.0f);
+        }
+
+        const juce::Rectangle<float> cap(clampedPos - 5.0f, cy - 7.0f, 10.0f, 14.0f);
+        g.setColour(juce::Colour(0xffaeb4bc));
+        g.fillRoundedRectangle(cap, 2.0f);
+        g.setColour(ReaperTheme::dialTrack);
+        g.drawRoundedRectangle(cap, 2.0f, 1.1f);
+    }
+
+    void drawButtonBackground(juce::Graphics& g, juce::Button& button,
+                              const juce::Colour& backgroundColour,
+                              bool shouldDrawButtonAsHighlighted,
+                              bool shouldDrawButtonAsDown) override
+    {
+        auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
+        auto base = backgroundColour;
+        if (shouldDrawButtonAsDown) {
+            base = base.darker(0.15f);
+        } else if (shouldDrawButtonAsHighlighted) {
+            base = base.brighter(0.08f);
+        }
+        g.setColour(base);
+        g.fillRoundedRectangle(bounds, 3.0f);
+        g.setColour(button.findColour(juce::ComboBox::outlineColourId));
+        g.drawRoundedRectangle(bounds, 3.0f, 1.0f);
+    }
+
+    void drawButtonText(juce::Graphics& g, juce::TextButton& button,
+                        bool /*shouldDrawButtonAsHighlighted*/,
+                        bool /*shouldDrawButtonAsDown*/) override
+    {
+        g.setFont(ReaperTheme::makeFont(12.0f, true));
+        g.setColour(button.findColour(button.getToggleState()
+            ? juce::TextButton::textColourOnId
+            : juce::TextButton::textColourOffId));
+        g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(6, 2),
+                         juce::Justification::centred, 1);
+    }
+};
+
+/** Connects custom JUCE sliders and buttons bidirectionally to Faust DSP zones. */
+class FaustParamBinder : public GUI
+{
+public:
+    struct ParamSlot {
+        FAUSTFLOAT* zone = nullptr;
+        float min = 0.0f;
+        float max = 1.0f;
+        float step = 0.01f;
+        float init = 0.0f;
+    };
+
+    void addButton(const char* label, FAUSTFLOAT* zone) override
+    {
+        fSlots[juce::String(label)] = { zone, 0.0f, 1.0f, 1.0f, 0.0f };
+    }
+
+    void addCheckButton(const char* label, FAUSTFLOAT* zone) override
+    {
+        fSlots[juce::String(label)] = { zone, 0.0f, 1.0f, 1.0f, zone ? float(*zone) : 0.0f };
+    }
+
+    void addVerticalSlider(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) override
+    {
+        fSlots[juce::String(label)] = { zone, float(min), float(max), float(step), float(init) };
+    }
+
+    void addHorizontalSlider(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) override
+    {
+        fSlots[juce::String(label)] = { zone, float(min), float(max), float(step), float(init) };
+    }
+
+    void addNumEntry(const char* label, FAUSTFLOAT* zone, FAUSTFLOAT init, FAUSTFLOAT min, FAUSTFLOAT max, FAUSTFLOAT step) override
+    {
+        fSlots[juce::String(label)] = { zone, float(min), float(max), float(step), float(init) };
+    }
+
+    const ParamSlot* findSlot(const juce::String& label) const
+    {
+        auto it = fSlots.find(label);
+        return (it != fSlots.end()) ? &it->second : nullptr;
+    }
+
+    void bindSlider(const juce::String& label, juce::Slider& slider, std::function<void()> onValueSync = nullptr)
+    {
+        const ParamSlot* slot = findSlot(label);
+        if (slot == nullptr || slot->zone == nullptr) return;
+
+        slider.setRange(slot->min, slot->max, slot->step);
+        slider.setDoubleClickReturnValue(true, slot->init);
+        slider.setValue(double(*slot->zone), juce::dontSendNotification);
+
+        class SliderItem : public uiItem, private juce::Slider::Listener {
+        public:
+            SliderItem(GUI* gui, FAUSTFLOAT* zone, juce::Slider& s, std::function<void()> cb)
+                : uiItem(gui, zone), fSlider(s), fCallback(std::move(cb))
+            {
+                fCache = *zone;
+                fSlider.addListener(this);
+            }
+            ~SliderItem() override { fSlider.removeListener(this); }
+            void reflectZone() override
+            {
+                FAUSTFLOAT v = *fZone;
+                fCache = v;
+                fSlider.setValue(double(v), juce::dontSendNotification);
+                if (fCallback) fCallback();
+            }
+            void sliderValueChanged(juce::Slider* s) override
+            {
+                modifyZone(FAUSTFLOAT(s->getValue()));
+                if (fCallback) fCallback();
+            }
+        private:
+            juce::Slider& fSlider;
+            std::function<void()> fCallback;
+        };
+
+        new SliderItem(this, slot->zone, slider, std::move(onValueSync));
+    }
+
+    void bindToggleButton(const juce::String& label, juce::Button& button, std::function<void(bool)> onToggleSync = nullptr)
+    {
+        const ParamSlot* slot = findSlot(label);
+        if (slot == nullptr || slot->zone == nullptr) return;
+
+        const bool initial = (*slot->zone >= FAUSTFLOAT(0.5));
+        button.setClickingTogglesState(true);
+        button.setToggleState(initial, juce::dontSendNotification);
+        if (onToggleSync) onToggleSync(initial);
+
+        class ToggleItem : public uiItem, private juce::Button::Listener {
+        public:
+            ToggleItem(GUI* gui, FAUSTFLOAT* zone, juce::Button& b, std::function<void(bool)> cb)
+                : uiItem(gui, zone), fButton(b), fCallback(std::move(cb))
+            {
+                fCache = *zone;
+                fButton.addListener(this);
+            }
+            ~ToggleItem() override { fButton.removeListener(this); }
+            void reflectZone() override
+            {
+                FAUSTFLOAT v = *fZone;
+                fCache = v;
+                const bool on = (v >= FAUSTFLOAT(0.5));
+                fButton.setToggleState(on, juce::dontSendNotification);
+                if (fCallback) fCallback(on);
+            }
+            void buttonClicked(juce::Button* b) override
+            {
+                const bool on = b->getToggleState();
+                modifyZone(on ? FAUSTFLOAT(1) : FAUSTFLOAT(0));
+                if (fCallback) fCallback(on);
+            }
+        private:
+            juce::Button& fButton;
+            std::function<void(bool)> fCallback;
+        };
+
+        new ToggleItem(this, slot->zone, button, std::move(onToggleSync));
+    }
+
+private:
+    std::map<juce::String, ParamSlot> fSlots;
+};
+
+/** Rotary knob with REAPER styling, title and formatted numeric readout below. */
+class RotaryKnobControl : public juce::Component
+{
+public:
+    using Formatter = std::function<juce::String(double)>;
+
+    RotaryKnobControl(const juce::String& title, juce::Colour accentColour, Formatter formatter)
+        : fTitle(title), fFormatter(std::move(formatter))
+    {
+        fSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+        fSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        fSlider.setColour(juce::Slider::rotarySliderFillColourId, accentColour);
+        fSlider.onValueChange = [this] { updateReadout(); };
+        addAndMakeVisible(fSlider);
+
+        fNameLabel.setText(fTitle, juce::dontSendNotification);
+        fNameLabel.setJustificationType(juce::Justification::centred);
+        fNameLabel.setFont(ReaperTheme::makeFont(11.5f, false));
+        fNameLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+        addAndMakeVisible(fNameLabel);
+
+        fValueLabel.setJustificationType(juce::Justification::centred);
+        fValueLabel.setFont(ReaperTheme::makeFont(11.0f, false, true));
+        fValueLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
+        addAndMakeVisible(fValueLabel);
+    }
+
+    juce::Slider& getSlider() { return fSlider; }
+
+    void updateReadout()
+    {
+        if (fFormatter) {
+            fValueLabel.setText(fFormatter(fSlider.getValue()), juce::dontSendNotification);
+        }
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        fValueLabel.setBounds(r.removeFromBottom(16));
+        fNameLabel.setBounds(r.removeFromBottom(16));
+        fSlider.setBounds(r.reduced(2, 2));
+    }
+
+private:
+    juce::String fTitle;
+    Formatter fFormatter;
+    juce::Slider fSlider;
+    juce::Label fNameLabel;
+    juce::Label fValueLabel;
+};
+
+/** Horizontal REAPER-style fader with label on top-left and formatted readout on top-right. */
+class LinearSliderControl : public juce::Component
+{
+public:
+    using Formatter = std::function<juce::String(double)>;
+
+    LinearSliderControl(const juce::String& title, juce::Colour accentColour, Formatter formatter)
+        : fFormatter(std::move(formatter))
+    {
+        fNameLabel.setText(title, juce::dontSendNotification);
+        fNameLabel.setJustificationType(juce::Justification::centredLeft);
+        fNameLabel.setFont(ReaperTheme::makeFont(12.0f, false));
+        fNameLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+        addAndMakeVisible(fNameLabel);
+
+        fValueLabel.setJustificationType(juce::Justification::centredRight);
+        fValueLabel.setFont(ReaperTheme::makeFont(11.5f, false, true));
+        fValueLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
+        addAndMakeVisible(fValueLabel);
+
+        fSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+        fSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        fSlider.setColour(juce::Slider::trackColourId, accentColour);
+        fSlider.onValueChange = [this] { updateReadout(); };
+        addAndMakeVisible(fSlider);
+    }
+
+    juce::Slider& getSlider() { return fSlider; }
+
+    void updateReadout()
+    {
+        if (fFormatter) {
+            fValueLabel.setText(fFormatter(fSlider.getValue()), juce::dontSendNotification);
+        }
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        auto header = r.removeFromTop(18);
+        fValueLabel.setBounds(header.removeFromRight(68));
+        fNameLabel.setBounds(header);
+        fSlider.setBounds(r);
+    }
+
+private:
+    Formatter fFormatter;
+    juce::Label fNameLabel;
+    juce::Label fValueLabel;
+    juce::Slider fSlider;
+};
+
+/** Displays the loaded sample waveform, Start/End markers, Jitter range and grain particles. */
+class WaveformDisplayComponent : public juce::Component
+{
+public:
+    WaveformDisplayComponent()
+    {
+        juce::Random rng(42);
+        for (int i = 0; i < 18; ++i) {
+            fParticles.push_back({ rng.nextFloat(), 0.5f + (rng.nextFloat() - 0.5f) * 0.5f, rng.nextFloat() });
+        }
+    }
+
+    std::function<void(double)> onStartChanged;
+    std::function<void(double)> onEndChanged;
+
+    void setPeaks(std::vector<FaustPlugInAudioProcessor::WaveformPeak> peaks)
+    {
+        fPeaks = std::move(peaks);
+        repaint();
+    }
+
+    void setGranularParams(float startNorm, float endNorm, float jitterSamples, float trigFreqHz, float stereo)
+    {
+        fStartNorm = juce::jlimit(0.0f, 0.99f, startNorm);
+        fEndNorm = juce::jlimit(0.01f, 1.0f, endNorm);
+        fJitterSamples = juce::jmax(0.0f, jitterSamples);
+        fTrigFreqHz = juce::jlimit(0.5f, 100.0f, trigFreqHz);
+        fStereo = juce::jlimit(0.0f, 1.0f, stereo);
+    }
+
+    void advanceAnimation()
+    {
+        const float wStart = juce::jmin(fStartNorm, fEndNorm - 0.01f);
+        const float wEnd = juce::jmax(fEndNorm, fStartNorm + 0.01f);
+        const float span = juce::jmax(0.01f, wEnd - wStart);
+        const float jitterSpan = juce::jlimit(0.0f, 0.25f, (fJitterSamples / 44100.0f) * 0.35f);
+        const float lifeStep = 0.012f + (fTrigFreqHz / 100.0f) * 0.045f;
+
+        for (auto& p : fParticles) {
+            p.life += lifeStep;
+            if (p.life >= 1.0f) {
+                p.life = 0.0f;
+                p.x = juce::jlimit(0.01f, 0.99f, wStart + fRng.nextFloat() * span + (fRng.nextFloat() - 0.5f) * jitterSpan);
+                p.y = juce::jlimit(0.12f, 0.88f, 0.5f + (fRng.nextFloat() - 0.5f) * (0.25f + 0.65f * fStereo));
+            }
+        }
+        repaint();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        auto b = getLocalBounds().toFloat();
+        g.setColour(ReaperTheme::bgInset);
+        g.fillRect(b);
+        g.setColour(ReaperTheme::borderSubtle);
+        g.drawRect(b, 1.0f);
+
+        // Subtle REAPER ruler grid
+        g.setColour(juce::Colours::white.withAlpha(0.06f));
+        for (int i = 1; i < 8; ++i) {
+            const float gx = b.getX() + b.getWidth() * (static_cast<float>(i) / 8.0f);
+            g.drawVerticalLine(juce::roundToInt(gx), b.getY(), b.getBottom());
+        }
+        g.drawHorizontalLine(juce::roundToInt(b.getCentreY()), b.getX(), b.getRight());
+
+        const float wStart = juce::jmin(fStartNorm, fEndNorm - 0.01f);
+        const float wEnd = juce::jmax(fEndNorm, fStartNorm + 0.01f);
+        const float sx = b.getX() + wStart * b.getWidth();
+        const float ex = b.getX() + wEnd * b.getWidth();
+
+        // Jitter halo + active selection window
+        const float jitPx = juce::jmin(b.getWidth() * 0.2f, (fJitterSamples / 44100.0f) * b.getWidth() * 0.35f);
+        g.setColour(ReaperTheme::accentAmber.withAlpha(0.08f));
+        g.fillRect(juce::jmax(b.getX(), sx - jitPx * 0.5f), b.getY(),
+                   juce::jmin(b.getWidth(), (ex - sx) + jitPx), b.getHeight());
+        g.setColour(ReaperTheme::accentTeal.withAlpha(0.13f));
+        g.fillRect(sx, b.getY(), juce::jmax(1.0f, ex - sx), b.getHeight());
+
+        // Waveform envelope from real soundfile peaks
+        const float midY = b.getCentreY();
+        const float halfH = b.getHeight() * 0.44f;
+        if (!fPeaks.empty()) {
+            juce::Path fillPath;
+            const int n = static_cast<int>(fPeaks.size());
+            fillPath.startNewSubPath(b.getX(), midY);
+            for (int i = 0; i < n; ++i) {
+                const float px = b.getX() + (static_cast<float>(i) / static_cast<float>(juce::jmax(1, n - 1))) * b.getWidth();
+                fillPath.lineTo(px, midY - fPeaks[static_cast<size_t>(i)].maxVal * halfH);
+            }
+            for (int i = n - 1; i >= 0; --i) {
+                const float px = b.getX() + (static_cast<float>(i) / static_cast<float>(juce::jmax(1, n - 1))) * b.getWidth();
+                fillPath.lineTo(px, midY - fPeaks[static_cast<size_t>(i)].minVal * halfH);
+            }
+            fillPath.closeSubPath();
+            g.setColour(ReaperTheme::accentTeal.withAlpha(0.28f));
+            g.fillPath(fillPath);
+            g.setColour(juce::Colour(0xff6bb29d));
+            g.strokePath(fillPath, juce::PathStrokeType(1.1f));
+        } else {
+            g.setColour(ReaperTheme::textMuted);
+            g.setFont(ReaperTheme::makeFont(12.0f));
+            g.drawText("Aucun sample charge", b, juce::Justification::centred);
+        }
+
+        // Grain particles
+        for (const auto& p : fParticles) {
+            const float alpha = std::sin(p.life * juce::MathConstants<float>::pi);
+            if (alpha <= 0.02f) continue;
+            const float px = b.getX() + p.x * b.getWidth();
+            const float py = b.getY() + p.y * b.getHeight();
+            const float r = 2.5f + alpha * 3.0f;
+            g.setColour(ReaperTheme::accentAmber.withAlpha(alpha * 0.72f));
+            g.fillEllipse(px - r, py - r, r * 2.0f, r * 2.0f);
+        }
+
+        // Start / End crisp vertical markers & tags
+        drawMarker(g, b, sx, "START", true);
+        drawMarker(g, b, ex, "END", false);
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        const float w = juce::jmax(1.0f, static_cast<float>(getWidth()));
+        const float sx = juce::jmin(fStartNorm, fEndNorm - 0.01f) * w;
+        const float ex = juce::jmax(fEndNorm, fStartNorm + 0.01f) * w;
+        const bool nearMarker = (std::abs(e.position.x - sx) < 9.0f) || (std::abs(e.position.x - ex) < 9.0f);
+        setMouseCursor(nearMarker ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu()) return;
+        const float w = juce::jmax(1.0f, static_cast<float>(getWidth()));
+        const float sx = juce::jmin(fStartNorm, fEndNorm - 0.01f) * w;
+        const float ex = juce::jmax(fEndNorm, fStartNorm + 0.01f) * w;
+        fDragTarget = (std::abs(e.position.x - sx) <= std::abs(e.position.x - ex)) ? DragTarget::Start : DragTarget::End;
+        applyDragAtX(e.position.x);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (fDragTarget != DragTarget::None) {
+            applyDragAtX(e.position.x);
+        }
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        fDragTarget = DragTarget::None;
+    }
+
+private:
+    enum class DragTarget { None, Start, End };
+    struct GrainParticle { float x; float y; float life; };
+
+    void drawMarker(juce::Graphics& g, const juce::Rectangle<float>& b, float xPos, const juce::String& label, bool isStart)
+    {
+        const float clampedX = juce::jlimit(b.getX() + 1.0f, b.getRight() - 1.0f, xPos);
+        g.setColour(ReaperTheme::accentTealHi);
+        g.drawVerticalLine(juce::roundToInt(clampedX), b.getY(), b.getBottom());
+
+        const float tagW = isStart ? 46.0f : 36.0f;
+        const float tagH = 16.0f;
+        const float tagX = juce::jlimit(b.getX() + 2.0f, b.getRight() - tagW - 2.0f, clampedX - tagW * 0.5f);
+        const juce::Rectangle<float> tagRect(tagX, b.getY() + 4.0f, tagW, tagH);
+
+        g.setColour(juce::Colour(0xff2d5247));
+        g.fillRoundedRectangle(tagRect, 2.0f);
+        g.setColour(ReaperTheme::accentTeal);
+        g.drawRoundedRectangle(tagRect, 2.0f, 1.0f);
+        g.setColour(ReaperTheme::textPrimary);
+        g.setFont(ReaperTheme::makeFont(10.5f, true));
+        g.drawText(label, tagRect, juce::Justification::centred);
+    }
+
+    void applyDragAtX(float x)
+    {
+        const float norm = juce::jlimit(0.0f, 1.0f, x / juce::jmax(1.0f, static_cast<float>(getWidth())));
+        if (fDragTarget == DragTarget::Start && onStartChanged) {
+            onStartChanged(juce::jlimit(0.0, 0.99, static_cast<double>(norm)));
+        } else if (fDragTarget == DragTarget::End && onEndChanged) {
+            onEndChanged(juce::jlimit(0.01, 1.0, static_cast<double>(norm)));
+        }
+    }
+
+    std::vector<FaustPlugInAudioProcessor::WaveformPeak> fPeaks;
+    std::vector<GrainParticle> fParticles;
+    juce::Random fRng{ 1337 };
+    float fStartNorm = 0.0f;
+    float fEndNorm = 1.0f;
+    float fJitterSamples = 500.0f;
+    float fTrigFreqHz = 10.0f;
+    float fStereo = 0.0f;
+    DragTarget fDragTarget = DragTarget::None;
+};
+
+/** Small trapezoid preview of grain Attack / Sustain / Release envelope. */
+class EnvelopePreviewComponent : public juce::Component
+{
+public:
+    void setAttackRelease(float attack, float release)
+    {
+        const float a = juce::jlimit(0.01f, 0.49f, attack);
+        const float r = juce::jlimit(0.01f, 0.49f, release);
+        if (std::abs(a - fAttack) > 0.001f || std::abs(r - fRelease) > 0.001f) {
+            fAttack = a;
+            fRelease = r;
+            repaint();
+        }
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        auto b = getLocalBounds().toFloat();
+        g.setColour(ReaperTheme::bgInset);
+        g.fillRoundedRectangle(b, 2.0f);
+        g.setColour(ReaperTheme::borderSubtle);
+        g.drawRoundedRectangle(b, 2.0f, 1.0f);
+
+        auto inner = b.reduced(6.0f, 4.0f);
+        const float ax = inner.getX() + fAttack * inner.getWidth();
+        const float rx = inner.getRight() - fRelease * inner.getWidth();
+
+        juce::Path env;
+        env.startNewSubPath(inner.getX(), inner.getBottom());
+        env.lineTo(ax, inner.getY());
+        env.lineTo(juce::jmax(ax, rx), inner.getY());
+        env.lineTo(inner.getRight(), inner.getBottom());
+
+        juce::Path fill(env);
+        fill.closeSubPath();
+        g.setColour(ReaperTheme::accentAmber.withAlpha(0.18f));
+        g.fillPath(fill);
+        g.setColour(ReaperTheme::accentAmber);
+        g.strokePath(env, juce::PathStrokeType(1.6f));
+    }
+
+private:
+    float fAttack = 0.25f;
+    float fRelease = 0.25f;
+};
+
+/** Compact ADSR envelope preview for One-shot mode. */
+class AdsrPreviewComponent : public juce::Component
+{
+public:
+    void setAdsr(float attack, float decay, float sustain, float release)
+    {
+        const float a = juce::jlimit(0.0f, 0.49f, attack);
+        const float d = juce::jlimit(0.0f, 0.49f, decay);
+        const float s = juce::jlimit(0.0f, 1.0f, sustain);
+        const float r = juce::jlimit(0.0f, 1.0f, release);
+        if (std::abs(a - fAttack) > 0.001f || std::abs(d - fDecay) > 0.001f
+            || std::abs(s - fSustain) > 0.001f || std::abs(r - fRelease) > 0.001f) {
+            fAttack = a;
+            fDecay = d;
+            fSustain = s;
+            fRelease = r;
+            repaint();
+        }
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        auto b = getLocalBounds().toFloat();
+        g.setColour(ReaperTheme::bgInset);
+        g.fillRoundedRectangle(b, 2.0f);
+        g.setColour(ReaperTheme::borderSubtle);
+        g.drawRoundedRectangle(b, 2.0f, 1.0f);
+
+        auto inner = b.reduced(6.0f, 4.0f);
+        const float w = inner.getWidth();
+        const float aW = (fAttack / 0.49f) * 0.26f * w;
+        const float dW = (fDecay / 0.49f) * 0.26f * w;
+        const float rW = fRelease * 0.28f * w;
+        const float sW = juce::jmax(4.0f, w - aW - dW - rW);
+
+        const float x0 = inner.getX();
+        const float x1 = x0 + aW;
+        const float x2 = x1 + dW;
+        const float x3 = x2 + sW;
+        const float x4 = inner.getRight();
+        const float sy = inner.getBottom() - fSustain * inner.getHeight();
+
+        juce::Path env;
+        env.startNewSubPath(x0, inner.getBottom());
+        env.lineTo(x1, inner.getY());
+        env.lineTo(x2, sy);
+        env.lineTo(x3, sy);
+        env.lineTo(x4, inner.getBottom());
+
+        juce::Path fill(env);
+        fill.closeSubPath();
+        g.setColour(ReaperTheme::accentBlue.withAlpha(0.18f));
+        g.fillPath(fill);
+        g.setColour(ReaperTheme::accentBlue);
+        g.strokePath(env, juce::PathStrokeType(1.6f));
+    }
+
+private:
+    float fAttack = 0.1f;
+    float fDecay = 0.1f;
+    float fSustain = 1.0f;
+    float fRelease = 0.1f;
+};
+#endif
+
 class FaustPlugInAudioProcessorEditor : public juce::AudioProcessorEditor
+#ifndef PLUGIN_MAGIC
+    , private juce::Timer
+#endif
 {
     
     public:
         
         FaustPlugInAudioProcessorEditor (FaustPlugInAudioProcessor&);
-        virtual ~FaustPlugInAudioProcessorEditor() {}
+        virtual ~FaustPlugInAudioProcessorEditor()
+#ifndef PLUGIN_MAGIC
+            override
+#endif
+        ;
         
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -116885,7 +117618,66 @@ class FaustPlugInAudioProcessorEditor : public juce::AudioProcessorEditor
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FaustPlugInAudioProcessorEditor)
 #ifndef PLUGIN_MAGIC
-        JuceGUI fJuceGUI;
+        void timerCallback() override;
+        void updateWindowHeaderReadout();
+
+        ReaperGranularLookAndFeel fLookAndFeel;
+
+        // Top bar controls
+        juce::Label fTitleLabel;
+        juce::Label fSubtitleLabel;
+        juce::TextButton fMidiTransposeButton{ "MIDI: ON" };
+        juce::TextButton fLoopButton{ "LOOP" };
+        juce::TextButton fReverseButton{ "REVERSE" };
+
+        // Center waveform section
+        juce::Label fWaveSectionLabel;
+        juce::Label fWaveRangeLabel;
+        WaveformDisplayComponent fWaveformDisplay;
+        LinearSliderControl fStartSlider{ "Debut (Start)", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        LinearSliderControl fEndSlider{ "Fin (End)", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        LinearSliderControl fSpeedSlider{ "Vitesse lecture", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + "x"; } };
+
+        // Card 1: Grain Envelope
+        juce::Label fEnvCardTitle;
+        EnvelopePreviewComponent fEnvelopePreview;
+        RotaryKnobControl fGrainSizeKnob{ "Taille", ReaperTheme::accentAmber, [](double v) { return juce::String(v, 1) + " ms"; } };
+        RotaryKnobControl fGrainAttackKnob{ "Attaque", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fGrainReleaseKnob{ "Release", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+
+        // Card 2: Density & Spray
+        juce::Label fSprayCardTitle;
+        RotaryKnobControl fTrigFreqKnob{ "Trigger", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " Hz"; } };
+        RotaryKnobControl fSprayRateKnob{ "Spray Rate", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fJitterPosKnob{ "Jitter Pos", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v)) + " smp"; } };
+
+        // Card 3: One-shot ADSR Envelope (new in Granulateur v2)
+        juce::Label fAdsrCardTitle;
+        AdsrPreviewComponent fAdsrPreview;
+        RotaryKnobControl fOneshootAttackKnob{ "Attaque", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fOneshootDecayKnob{ "Decay", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fOneshootSustainKnob{ "Sustain", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fOneshootReleaseKnob{ "Release", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+
+        // Card 4: Pitch, Stereo & Master Volume
+        juce::Label fPitchCardTitle;
+        RotaryKnobControl fPitchSemiKnob{ "Demi-tons", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " st"; } };
+        RotaryKnobControl fPitchCentKnob{ "Cents", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " ct"; } };
+        RotaryKnobControl fStereoKnob{ "Stereo", juce::Colour(0xff6bb29d), [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+        RotaryKnobControl fVolumeKnob{ "Volume", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+
+        // Declared after widgets so its items unregister slider/button listeners before widgets are destroyed
+        FaustParamBinder fParamBinder;
+
+        uint64_t fKnownWaveformVersion = 0;
+
+        // Layout rects cached for paint()
+        juce::Rectangle<int> fTopBarBounds;
+        juce::Rectangle<int> fWaveCardBounds;
+        juce::Rectangle<int> fEnvCardBounds;
+        juce::Rectangle<int> fSprayCardBounds;
+        juce::Rectangle<int> fAdsrCardBounds;
+        juce::Rectangle<int> fPitchCardBounds;
 
         // The dialogs of the context menu, kept until the next use since they are asynchronous
         std::unique_ptr<juce::FileChooser> fPresetsChooser;
@@ -116896,6 +117688,12 @@ class FaustPlugInAudioProcessorEditor : public juce::AudioProcessorEditor
         void askPresetName(const juce::File& file, bool create);
         void addPreset(const juce::File& file, const juce::String& name, bool create);
         void showPresetError(const juce::String& message);
+#if defined(SOUNDFILE)
+        juce::TextButton fLoadSoundButton{ "Importer un sample..." };
+        juce::Label fSoundfileLabel;
+        std::unique_ptr<juce::FileChooser> fSoundfileChooser;
+        void chooseSoundfile();
+#endif
 #endif
 };
 #endif
@@ -117031,6 +117829,16 @@ FaustPlugInAudioProcessor::FaustPlugInAudioProcessor()
         .getParentDirectory().getParentDirectory().getChildFile("Resources");
     fSoundUI = std::make_unique<SoundUI>(file.getFullPathName().toStdString(), -1, nullptr, sizeof(FAUSTFLOAT) == 8);
     fDSP->buildUserInterface(fSoundUI.get());
+    struct InitialWaveformReader : public SoundUIInterface {
+        const Soundfile* sf = nullptr;
+        void addSoundfile(const char*, const char*, Soundfile** sf_zone) override {
+            if (sf == nullptr && sf_zone != nullptr && *sf_zone != nullptr) {
+                sf = *sf_zone;
+            }
+        }
+    } initialSFReader;
+    fDSP->buildUserInterface(&initialSFReader);
+    updateWaveformPeaksFromSoundfile(initialSFReader.sf);
 #endif
     
 #ifdef JUCE_POLY
@@ -117119,7 +117927,7 @@ const juce::String FaustPlugInAudioProcessor::getName() const
 
 bool FaustPlugInAudioProcessor::acceptsMidi() const
 {
-#if JucePlugin_WantsMidiInput
+#if JucePlugin_WantsMidiInput || defined(MIDICTRL)
     return true;
 #else
     return false;
@@ -117303,6 +118111,24 @@ template <typename FloatType>
 void FaustPlugInAudioProcessor::process (juce::AudioBuffer<FloatType>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
+#if defined(SOUNDFILE)
+    if (Soundfile* nextSF = fPendingSoundfile.exchange(nullptr, std::memory_order_acquire)) {
+        struct SoundfileSetterUI : public SoundUIInterface {
+            Soundfile* fNewSF;
+            explicit SoundfileSetterUI(Soundfile* sf) : fNewSF(sf) {}
+            void addSoundfile(const char*, const char*, Soundfile** sf_zone) override {
+                if (sf_zone != nullptr && fNewSF != nullptr) {
+                    *sf_zone = fNewSF;
+                }
+            }
+        } setterUI(nextSF);
+#ifdef JUCE_POLY
+        fSynth->buildUserInterface(&setterUI);
+#else
+        fDSP->buildUserInterface(&setterUI);
+#endif
+    }
+#endif
     
 #if defined(FAUST_CUSTOM_EDITOR)
     // Before the DSP sees the MIDI events: the bridge can add notes from the editor
@@ -117349,6 +118175,102 @@ juce::AudioProcessorEditor* FaustPlugInAudioProcessor::createEditor()
 #endif
 }
 
+#if defined(SOUNDFILE)
+bool FaustPlugInAudioProcessor::loadSoundfileFromFile(const juce::File& file, juce::String& errorMessage)
+{
+    if (!file.existsAsFile()) {
+        errorMessage = "Le fichier audio est introuvable.";
+        return false;
+    }
+
+    std::unique_ptr<juce::AudioFormatReader> reader(gReader.fFormatManager.createReaderFor(file));
+    if (!reader) {
+        errorMessage = "Format audio non supporte ou fichier illisible.";
+        return false;
+    }
+    if (reader->lengthInSamples <= 0) {
+        errorMessage = "Le fichier audio est vide.";
+        return false;
+    }
+    reader.reset();
+
+    Soundfile* newSF = gReader.createSoundfile({ file.getFullPathName().toStdString() }, sizeof(FAUSTFLOAT) == 8);
+    if (!newSF) {
+        errorMessage = "Impossible de charger l'echantillon en memoire.";
+        return false;
+    }
+
+    fLoadedSoundfiles.emplace_back(newSF);
+    fLoadedSoundfilePath = file.getFullPathName();
+    updateWaveformPeaksFromSoundfile(newSF);
+    fPendingSoundfile.store(newSF, std::memory_order_release);
+    return true;
+}
+
+void FaustPlugInAudioProcessor::updateWaveformPeaksFromSoundfile(const Soundfile* sf)
+{
+    constexpr int kNumBins = 512;
+    std::vector<WaveformPeak> peaks;
+    if (sf != nullptr && sf->fBuffers != nullptr && sf->fChannels > 0 && sf->fLength != nullptr && sf->fOffset != nullptr) {
+        const int length = sf->fLength[0];
+        const int offset = sf->fOffset[0];
+        if (length > 0) {
+            peaks.resize(kNumBins);
+            const int chans = sf->fChannels;
+            for (int b = 0; b < kNumBins; ++b) {
+                const int startIdx = static_cast<int>((static_cast<int64_t>(b) * length) / kNumBins);
+                const int endIdx = juce::jmax(startIdx + 1, static_cast<int>((static_cast<int64_t>(b + 1) * length) / kNumBins));
+                float mn = 1.0f;
+                float mx = -1.0f;
+                for (int i = startIdx; i < endIdx; ++i) {
+                    float sum = 0.0f;
+                    if (sf->fIsDouble) {
+                        auto** bufs = static_cast<double**>(sf->fBuffers);
+                        for (int c = 0; c < chans; ++c) {
+                            sum += static_cast<float>(bufs[c][offset + i]);
+                        }
+                    } else {
+                        auto** bufs = static_cast<float**>(sf->fBuffers);
+                        for (int c = 0; c < chans; ++c) {
+                            sum += bufs[c][offset + i];
+                        }
+                    }
+                    const float sample = juce::jlimit(-1.0f, 1.0f, sum / static_cast<float>(chans));
+                    mn = juce::jmin(mn, sample);
+                    mx = juce::jmax(mx, sample);
+                }
+                peaks[static_cast<size_t>(b)] = { mn, mx };
+            }
+        }
+    }
+    {
+        const juce::ScopedLock lock(fWaveformLock);
+        fWaveformPeaks = std::move(peaks);
+    }
+    fWaveformVersion.fetch_add(1, std::memory_order_release);
+}
+
+void FaustPlugInAudioProcessor::getWaveformPeaks(std::vector<WaveformPeak>& outPeaks, uint64_t& outVersion) const
+{
+    const juce::ScopedLock lock(fWaveformLock);
+    outPeaks = fWaveformPeaks;
+    outVersion = fWaveformVersion.load(std::memory_order_acquire);
+}
+
+juce::String FaustPlugInAudioProcessor::getLoadedSoundfileName() const
+{
+    if (fLoadedSoundfilePath.isNotEmpty()) {
+        return juce::File(fLoadedSoundfilePath).getFileName();
+    }
+    return "Bim1.wav (defaut)";
+}
+
+juce::File FaustPlugInAudioProcessor::getLoadedSoundfileFile() const
+{
+    return fLoadedSoundfilePath.isNotEmpty() ? juce::File(fLoadedSoundfilePath) : juce::File();
+}
+#endif
+
 //==============================================================================
 void FaustPlugInAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
@@ -117365,6 +118287,14 @@ void FaustPlugInAudioProcessor::getStateInformation (juce::MemoryBlock& destData
     stream.writeString("program");
     stream.writeInt(fCurrentProgram);
 #endif
+#if defined(SOUNDFILE)
+    juce::MemoryOutputStream sfStream(destData, true);
+#if !defined(FAUST_PRESETS)
+    sfStream.writeString("");
+#endif
+    sfStream.writeString("soundfile");
+    sfStream.writeString(fLoadedSoundfilePath);
+#endif
 }
 
 void FaustPlugInAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -117373,15 +118303,35 @@ void FaustPlugInAudioProcessor::setStateInformation (const void* data, int sizeI
     // whose contents will have been created by the getStateInformation() call.
     
     fStateUI.setStateInformation(data, sizeInBytes);
-#if defined(FAUST_PRESETS)
+#if defined(FAUST_PRESETS) || defined(SOUNDFILE)
     // Skip the (path, value) pairs written by JuceStateUI up to the empty path, then read
-    // the current program, absent from states written without presets
+    // optional metadata entries (program, soundfile)
     juce::MemoryInputStream stream(data, static_cast<size_t>(sizeInBytes), false);
     while (!stream.isExhausted() && stream.readString().isNotEmpty()) {
         stream.skipNextBytes(sizeof(FAUSTFLOAT));
     }
-    if (!stream.isExhausted() && stream.readString() == "program") {
-        fCurrentProgram = juce::jlimit(0, int(fPrograms.size()) - 1, stream.readInt());
+    while (!stream.isExhausted()) {
+        juce::String tag = stream.readString();
+        if (tag == "program") {
+            int prog = stream.readInt();
+#if defined(FAUST_PRESETS)
+            fCurrentProgram = juce::jlimit(0, int(fPrograms.size()) - 1, prog);
+#else
+            juce::ignoreUnused(prog);
+#endif
+        } else if (tag == "soundfile") {
+            juce::String sfPath = stream.readString();
+#if defined(SOUNDFILE)
+            if (sfPath.isNotEmpty()) {
+                juce::String err;
+                loadSoundfileFromFile(juce::File(sfPath), err);
+            }
+#else
+            juce::ignoreUnused(sfPath);
+#endif
+        } else {
+            break;
+        }
     }
 #endif
 }
@@ -117418,18 +118368,244 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAudioProcessor& p)
 : juce::AudioProcessorEditor (&p), processor (p)
 {
+    setLookAndFeel(&fLookAndFeel);
+
 #ifdef JUCE_POLY
-    p.fSynth->buildUserInterface(&fJuceGUI);
+    p.fSynth->buildUserInterface(&fParamBinder);
 #else
-    p.fDSP->buildUserInterface(&fJuceGUI);
+    p.fDSP->buildUserInterface(&fParamBinder);
 #endif
-    
-    addAndMakeVisible(fJuceGUI);
-    // Receive the clicks made on the widgets too, for the context menu
-    fJuceGUI.addMouseListener(this, true);
-    
-    juce::Rectangle<int> recommendedSize = fJuceGUI.getSize();
-    setSize (recommendedSize.getWidth(), recommendedSize.getHeight());
+
+    // Top bar labels
+    fTitleLabel.setText("Granulateur v2", juce::dontSendNotification);
+    fTitleLabel.setFont(ReaperTheme::makeFont(15.0f, true));
+    fTitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textPrimary);
+    addAndMakeVisible(fTitleLabel);
+
+    fSubtitleLabel.setText("Polyphonique 8 voix - MIDI & Granulaire", juce::dontSendNotification);
+    fSubtitleLabel.setFont(ReaperTheme::makeFont(11.5f));
+    fSubtitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
+    addAndMakeVisible(fSubtitleLabel);
+
+#if defined(SOUNDFILE)
+    fLoadSoundButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff3d4147));
+    fLoadSoundButton.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff595e66));
+    fLoadSoundButton.setColour(juce::TextButton::textColourOffId, ReaperTheme::textPrimary);
+    fLoadSoundButton.onClick = [this] { chooseSoundfile(); };
+    addAndMakeVisible(fLoadSoundButton);
+
+    fSoundfileLabel.setText(processor.getLoadedSoundfileName(), juce::dontSendNotification);
+    fSoundfileLabel.setJustificationType(juce::Justification::centred);
+    fSoundfileLabel.setFont(ReaperTheme::makeFont(12.0f, false, true));
+    fSoundfileLabel.setColour(juce::Label::backgroundColourId, juce::Colour(0xff202225));
+    fSoundfileLabel.setColour(juce::Label::outlineColourId, juce::Colour(0xff42464c));
+    fSoundfileLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+    addAndMakeVisible(fSoundfileLabel);
+#endif
+
+    auto styleButton = [](juce::TextButton& btn, juce::Colour bg, juce::Colour border, juce::Colour txt) {
+        btn.setColour(juce::TextButton::buttonColourId, bg);
+        btn.setColour(juce::TextButton::buttonOnColourId, bg);
+        btn.setColour(juce::ComboBox::outlineColourId, border);
+        btn.setColour(juce::TextButton::textColourOffId, txt);
+        btn.setColour(juce::TextButton::textColourOnId, txt);
+    };
+
+    styleButton(fMidiTransposeButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
+    fMidiTransposeButton.setTooltip("Active ou desactive la transposition selon la hauteur des notes MIDI");
+    addAndMakeVisible(fMidiTransposeButton);
+    fParamBinder.bindToggleButton("Midi notes transposition on/off", fMidiTransposeButton, [this, styleButton](bool on) {
+        fMidiTransposeButton.setButtonText(on ? "MIDI: ON" : "MIDI: OFF");
+        if (on) {
+            styleButton(fMidiTransposeButton, juce::Colour(0xff2e465c), ReaperTheme::accentBlue, ReaperTheme::textPrimary);
+        } else {
+            styleButton(fMidiTransposeButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textMuted);
+        }
+        fMidiTransposeButton.repaint();
+    });
+
+    styleButton(fLoopButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
+    addAndMakeVisible(fLoopButton);
+    fParamBinder.bindToggleButton("loop/one-shot", fLoopButton, [this, styleButton](bool oneShot) {
+        fLoopButton.setButtonText(oneShot ? "1-SHOT" : "LOOP");
+        if (oneShot) {
+            styleButton(fLoopButton, juce::Colour(0xff5a4b32), ReaperTheme::accentAmber, ReaperTheme::textPrimary);
+        } else {
+            styleButton(fLoopButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
+        }
+        fLoopButton.repaint();
+    });
+
+    styleButton(fReverseButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
+    addAndMakeVisible(fReverseButton);
+    fParamBinder.bindToggleButton("Reverse mode", fReverseButton, [this, styleButton](bool rev) {
+        if (rev) {
+            styleButton(fReverseButton, ReaperTheme::accentRed, juce::Colour(0xffa85b5b), juce::Colour(0xfff5ebeb));
+        } else {
+            styleButton(fReverseButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
+        }
+        fReverseButton.repaint();
+    });
+
+    // Center waveform section
+    fWaveSectionLabel.setText("SAMPLE & FENETRE DE LECTURE", juce::dontSendNotification);
+    fWaveSectionLabel.setFont(ReaperTheme::makeFont(11.5f, true));
+    fWaveSectionLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
+    addAndMakeVisible(fWaveSectionLabel);
+
+    fWaveRangeLabel.setJustificationType(juce::Justification::centredRight);
+    fWaveRangeLabel.setFont(ReaperTheme::makeFont(11.5f, false, true));
+    fWaveRangeLabel.setColour(juce::Label::textColourId, ReaperTheme::accentTealHi);
+    addAndMakeVisible(fWaveRangeLabel);
+
+    addAndMakeVisible(fWaveformDisplay);
+    fWaveformDisplay.onStartChanged = [this](double v) {
+        fStartSlider.getSlider().setValue(v, juce::sendNotificationSync);
+    };
+    fWaveformDisplay.onEndChanged = [this](double v) {
+        fEndSlider.getSlider().setValue(v, juce::sendNotificationSync);
+    };
+
+    auto syncVisuals = [this] { updateWindowHeaderReadout(); };
+
+    addAndMakeVisible(fStartSlider);
+    addAndMakeVisible(fEndSlider);
+    addAndMakeVisible(fSpeedSlider);
+    fParamBinder.bindSlider("Start point sample", fStartSlider.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("End point sample", fEndSlider.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("vitesse lecture %", fSpeedSlider.getSlider());
+
+    // Card 1: Grain Envelope
+    fEnvCardTitle.setText("1. ENVELOPPE GRAIN", juce::dontSendNotification);
+    fEnvCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
+    fEnvCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentAmber);
+    addAndMakeVisible(fEnvCardTitle);
+    addAndMakeVisible(fEnvelopePreview);
+    addAndMakeVisible(fGrainSizeKnob);
+    addAndMakeVisible(fGrainAttackKnob);
+    addAndMakeVisible(fGrainReleaseKnob);
+    fParamBinder.bindSlider("taille grain", fGrainSizeKnob.getSlider());
+    fParamBinder.bindSlider("grain attaque %", fGrainAttackKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("grain release %", fGrainReleaseKnob.getSlider(), syncVisuals);
+
+    // Card 2: Density & Spray
+    fSprayCardTitle.setText("2. DENSITE & SPRAY", juce::dontSendNotification);
+    fSprayCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
+    fSprayCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentTealHi);
+    addAndMakeVisible(fSprayCardTitle);
+    addAndMakeVisible(fTrigFreqKnob);
+    addAndMakeVisible(fSprayRateKnob);
+    addAndMakeVisible(fJitterPosKnob);
+    fParamBinder.bindSlider("frequence_trigger_grain", fTrigFreqKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("Depth spray rate", fSprayRateKnob.getSlider());
+    fParamBinder.bindSlider("Depth jitter position", fJitterPosKnob.getSlider(), syncVisuals);
+
+    // Card 3: One-shot ADSR Envelope (Granulateur v2)
+    fAdsrCardTitle.setText("3. ADSR ONE-SHOT", juce::dontSendNotification);
+    fAdsrCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
+    fAdsrCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentBlue);
+    addAndMakeVisible(fAdsrCardTitle);
+    addAndMakeVisible(fAdsrPreview);
+    addAndMakeVisible(fOneshootAttackKnob);
+    addAndMakeVisible(fOneshootDecayKnob);
+    addAndMakeVisible(fOneshootSustainKnob);
+    addAndMakeVisible(fOneshootReleaseKnob);
+    fParamBinder.bindSlider("Attaque (One-shot)", fOneshootAttackKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("Decay (One-shot)", fOneshootDecayKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("Sustain(One-shot)", fOneshootSustainKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("Release (One-shot)", fOneshootReleaseKnob.getSlider(), syncVisuals);
+
+    // Card 4: Pitch, Stereo & Volume
+    fPitchCardTitle.setText("4. PITCH & SORTIE", juce::dontSendNotification);
+    fPitchCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
+    fPitchCardTitle.setColour(juce::Label::textColourId, juce::Colour(0xff6bb29d));
+    addAndMakeVisible(fPitchCardTitle);
+    addAndMakeVisible(fPitchSemiKnob);
+    addAndMakeVisible(fPitchCentKnob);
+    addAndMakeVisible(fStereoKnob);
+    addAndMakeVisible(fVolumeKnob);
+    fParamBinder.bindSlider("pitch_semitone", fPitchSemiKnob.getSlider());
+    fParamBinder.bindSlider("pitch_cent", fPitchCentKnob.getSlider());
+    fParamBinder.bindSlider("grain_stereo", fStereoKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("volume", fVolumeKnob.getSlider());
+
+#if defined(SOUNDFILE)
+    std::vector<FaustPlugInAudioProcessor::WaveformPeak> peaks;
+    processor.getWaveformPeaks(peaks, fKnownWaveformVersion);
+    fWaveformDisplay.setPeaks(std::move(peaks));
+#endif
+    updateWindowHeaderReadout();
+
+    addMouseListener(this, true);
+    setResizable(true, true);
+    setResizeLimits(940, 520, 1520, 880);
+    setSize(1120, 610);
+    startTimerHz(25);
+}
+
+FaustPlugInAudioProcessorEditor::~FaustPlugInAudioProcessorEditor()
+{
+    stopTimer();
+    removeMouseListener(this);
+    setLookAndFeel(nullptr);
+}
+
+void FaustPlugInAudioProcessorEditor::updateWindowHeaderReadout()
+{
+    const float startVal = static_cast<float>(fStartSlider.getSlider().getValue());
+    const float endVal = static_cast<float>(fEndSlider.getSlider().getValue());
+    const float attackVal = static_cast<float>(fGrainAttackKnob.getSlider().getValue());
+    const float releaseVal = static_cast<float>(fGrainReleaseKnob.getSlider().getValue());
+    const float jitterVal = static_cast<float>(fJitterPosKnob.getSlider().getValue());
+    const float trigVal = static_cast<float>(fTrigFreqKnob.getSlider().getValue());
+    const float stereoVal = static_cast<float>(fStereoKnob.getSlider().getValue());
+
+    const float adsrA = static_cast<float>(fOneshootAttackKnob.getSlider().getValue());
+    const float adsrD = static_cast<float>(fOneshootDecayKnob.getSlider().getValue());
+    const float adsrS = static_cast<float>(fOneshootSustainKnob.getSlider().getValue());
+    const float adsrR = static_cast<float>(fOneshootReleaseKnob.getSlider().getValue());
+
+    fWaveRangeLabel.setText(
+        "Start " + juce::String(juce::roundToInt(startVal * 100.0f)) + "%  ->  End "
+        + juce::String(juce::roundToInt(endVal * 100.0f)) + "%",
+        juce::dontSendNotification);
+
+    fWaveformDisplay.setGranularParams(startVal, endVal, jitterVal, trigVal, stereoVal);
+    fEnvelopePreview.setAttackRelease(attackVal, releaseVal);
+    fAdsrPreview.setAdsr(adsrA, adsrD, adsrS, adsrR);
+
+    fStartSlider.updateReadout();
+    fEndSlider.updateReadout();
+    fSpeedSlider.updateReadout();
+    fGrainSizeKnob.updateReadout();
+    fGrainAttackKnob.updateReadout();
+    fGrainReleaseKnob.updateReadout();
+    fTrigFreqKnob.updateReadout();
+    fSprayRateKnob.updateReadout();
+    fJitterPosKnob.updateReadout();
+    fOneshootAttackKnob.updateReadout();
+    fOneshootDecayKnob.updateReadout();
+    fOneshootSustainKnob.updateReadout();
+    fOneshootReleaseKnob.updateReadout();
+    fPitchSemiKnob.updateReadout();
+    fPitchCentKnob.updateReadout();
+    fStereoKnob.updateReadout();
+    fVolumeKnob.updateReadout();
+}
+
+void FaustPlugInAudioProcessorEditor::timerCallback()
+{
+#if defined(SOUNDFILE)
+    std::vector<FaustPlugInAudioProcessor::WaveformPeak> peaks;
+    uint64_t version = 0;
+    processor.getWaveformPeaks(peaks, version);
+    if (version != fKnownWaveformVersion) {
+        fKnownWaveformVersion = version;
+        fWaveformDisplay.setPeaks(std::move(peaks));
+        fSoundfileLabel.setText(processor.getLoadedSoundfileName(), juce::dontSendNotification);
+    }
+#endif
+    fWaveformDisplay.advanceAnimation();
 }
 
 void FaustPlugInAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
@@ -117551,15 +118727,181 @@ void FaustPlugInAudioProcessorEditor::showPresetError(const juce::String& messag
                                  std::function<void (int)>());
 }
 
+#if defined(SOUNDFILE)
+void FaustPlugInAudioProcessorEditor::chooseSoundfile()
+{
+    juce::File startDir = processor.getLoadedSoundfileFile().existsAsFile()
+        ? processor.getLoadedSoundfileFile().getParentDirectory()
+        : juce::File::getSpecialLocation(juce::File::userMusicDirectory);
+
+    juce::String wildcards = gReader.fFormatManager.getWildcardForAllFormats();
+    fSoundfileChooser = std::make_unique<juce::FileChooser>(
+        "Choisir un echantillon audio", startDir, wildcards);
+
+    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    juce::Component::SafePointer<FaustPlugInAudioProcessorEditor> editor(this);
+    fSoundfileChooser->launchAsync(flags, [editor](const juce::FileChooser& chooser) {
+        if (editor == nullptr) return;
+        juce::File file = chooser.getResult();
+        if (file == juce::File()) return;
+
+        juce::String error;
+        if (editor->processor.loadSoundfileFromFile(file, error)) {
+            editor->fSoundfileLabel.setText(
+                editor->processor.getLoadedSoundfileName(),
+                juce::dontSendNotification);
+            std::vector<FaustPlugInAudioProcessor::WaveformPeak> peaks;
+            editor->processor.getWaveformPeaks(peaks, editor->fKnownWaveformVersion);
+            editor->fWaveformDisplay.setPeaks(std::move(peaks));
+        } else {
+            juce::AlertWindow::showMessageBoxAsync(
+                juce::MessageBoxIconType::WarningIcon,
+                "Erreur de chargement audio",
+                error);
+        }
+    });
+}
+#endif
+
 //==============================================================================
 void FaustPlugInAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colours::white);
+    g.fillAll(ReaperTheme::bgWindow);
+
+    // Top toolbar
+    g.setColour(ReaperTheme::bgToolbar);
+    g.fillRect(fTopBarBounds);
+    g.setColour(ReaperTheme::dialTrack);
+    g.drawHorizontalLine(fTopBarBounds.getBottom() - 1, 0.0f, static_cast<float>(getWidth()));
+
+    auto drawCard = [&g](const juce::Rectangle<int>& r, int headerSepY) {
+        auto rf = r.toFloat();
+        g.setColour(ReaperTheme::bgPanel);
+        g.fillRoundedRectangle(rf, 4.0f);
+        g.setColour(ReaperTheme::borderSubtle);
+        g.drawRoundedRectangle(rf, 4.0f, 1.0f);
+        if (headerSepY > 0) {
+            g.setColour(ReaperTheme::borderSep);
+            g.drawHorizontalLine(headerSepY, rf.getX() + 10.0f, rf.getRight() - 10.0f);
+        }
+    };
+
+    drawCard(fWaveCardBounds, -1);
+    drawCard(fEnvCardBounds, fEnvCardBounds.getY() + 34);
+    drawCard(fSprayCardBounds, fSprayCardBounds.getY() + 34);
+    drawCard(fAdsrCardBounds, fAdsrCardBounds.getY() + 34);
+    drawCard(fPitchCardBounds, fPitchCardBounds.getY() + 34);
 }
 
 void FaustPlugInAudioProcessorEditor::resized()
 {
-    fJuceGUI.setBounds(getLocalBounds());
+    auto area = getLocalBounds();
+    fTopBarBounds = area.removeFromTop(56);
+    auto topInner = fTopBarBounds.reduced(14, 10);
+
+    auto titleArea = topInner.removeFromLeft(245);
+    fTitleLabel.setBounds(titleArea.removeFromTop(20));
+    fSubtitleLabel.setBounds(titleArea);
+
+    auto rightTransport = topInner.removeFromRight(260);
+    fMidiTransposeButton.setBounds(rightTransport.removeFromLeft(90));
+    rightTransport.removeFromLeft(6);
+    fLoopButton.setBounds(rightTransport.removeFromLeft(78));
+    rightTransport.removeFromLeft(6);
+    fReverseButton.setBounds(rightTransport);
+
+#if defined(SOUNDFILE)
+    topInner.removeFromRight(12);
+    auto sampleInfoArea = topInner.removeFromRight(juce::jmin(340, topInner.getWidth()));
+    auto loadBtnArea = sampleInfoArea.removeFromLeft(156);
+    fLoadSoundButton.setBounds(loadBtnArea.reduced(0, 2));
+    sampleInfoArea.removeFromLeft(8);
+    fSoundfileLabel.setBounds(sampleInfoArea.reduced(0, 2));
+#endif
+
+    auto content = area.reduced(14, 12);
+    const int bottomH = juce::jlimit(190, 235, content.getHeight() * 42 / 100);
+    auto bottomRow = content.removeFromBottom(bottomH);
+    content.removeFromBottom(12);
+    fWaveCardBounds = content;
+
+    // Waveform card internals
+    auto waveInner = fWaveCardBounds.reduced(14, 10);
+    auto waveHeader = waveInner.removeFromTop(20);
+    fWaveRangeLabel.setBounds(waveHeader.removeFromRight(180));
+    fWaveSectionLabel.setBounds(waveHeader);
+    waveInner.removeFromTop(6);
+
+    auto sliderRow = waveInner.removeFromBottom(44);
+    waveInner.removeFromBottom(10);
+    fWaveformDisplay.setBounds(waveInner);
+
+    const int gap = 18;
+    const int sW = (sliderRow.getWidth() - gap * 2) / 3;
+    fStartSlider.setBounds(sliderRow.removeFromLeft(sW));
+    sliderRow.removeFromLeft(gap);
+    fEndSlider.setBounds(sliderRow.removeFromLeft(sW));
+    sliderRow.removeFromLeft(gap);
+    fSpeedSlider.setBounds(sliderRow);
+
+    // Bottom 4 balanced cards weighted 3 : 3 : 4 : 4 so every knob has matching width
+    const int cardGap = 10;
+    const int totalCardsW = bottomRow.getWidth() - cardGap * 3;
+    const int w3 = (totalCardsW * 3) / 14;
+    const int w4 = (totalCardsW - w3 * 2) / 2;
+
+    fEnvCardBounds = bottomRow.removeFromLeft(w3);
+    bottomRow.removeFromLeft(cardGap);
+    fSprayCardBounds = bottomRow.removeFromLeft(w3);
+    bottomRow.removeFromLeft(cardGap);
+    fAdsrCardBounds = bottomRow.removeFromLeft(w4);
+    bottomRow.removeFromLeft(cardGap);
+    fPitchCardBounds = bottomRow;
+
+    auto layoutThreeKnobCard = [](const juce::Rectangle<int>& card, juce::Label& titleLabel,
+                                  juce::Component* headerRight,
+                                  RotaryKnobControl& k1, RotaryKnobControl& k2, RotaryKnobControl& k3)
+    {
+        auto inner = card.reduced(10, 8);
+        auto head = inner.removeFromTop(24);
+        if (headerRight != nullptr) {
+            headerRight->setBounds(head.removeFromRight(76));
+        }
+        titleLabel.setBounds(head);
+        inner.removeFromTop(10);
+        const int kw = inner.getWidth() / 3;
+        k1.setBounds(inner.removeFromLeft(kw).reduced(1, 6));
+        k2.setBounds(inner.removeFromLeft(kw).reduced(1, 6));
+        k3.setBounds(inner.reduced(1, 6));
+    };
+
+    auto layoutFourKnobCard = [](const juce::Rectangle<int>& card, juce::Label& titleLabel,
+                                 juce::Component* headerRight,
+                                 RotaryKnobControl& k1, RotaryKnobControl& k2,
+                                 RotaryKnobControl& k3, RotaryKnobControl& k4)
+    {
+        auto inner = card.reduced(10, 8);
+        auto head = inner.removeFromTop(24);
+        if (headerRight != nullptr) {
+            headerRight->setBounds(head.removeFromRight(76));
+        }
+        titleLabel.setBounds(head);
+        inner.removeFromTop(10);
+        const int kw = inner.getWidth() / 4;
+        k1.setBounds(inner.removeFromLeft(kw).reduced(1, 6));
+        k2.setBounds(inner.removeFromLeft(kw).reduced(1, 6));
+        k3.setBounds(inner.removeFromLeft(kw).reduced(1, 6));
+        k4.setBounds(inner.reduced(1, 6));
+    };
+
+    layoutThreeKnobCard(fEnvCardBounds, fEnvCardTitle, &fEnvelopePreview,
+                        fGrainSizeKnob, fGrainAttackKnob, fGrainReleaseKnob);
+    layoutThreeKnobCard(fSprayCardBounds, fSprayCardTitle, nullptr,
+                        fTrigFreqKnob, fSprayRateKnob, fJitterPosKnob);
+    layoutFourKnobCard(fAdsrCardBounds, fAdsrCardTitle, &fAdsrPreview,
+                       fOneshootAttackKnob, fOneshootDecayKnob, fOneshootSustainKnob, fOneshootReleaseKnob);
+    layoutFourKnobCard(fPitchCardBounds, fPitchCardTitle, nullptr,
+                       fPitchSemiKnob, fPitchCentKnob, fStereoKnob, fVolumeKnob);
 }
 
 #endif
