@@ -115634,129 +115634,207 @@ namespace ReaperTheme {
         if (bold) opts = opts.withStyle("Bold");
         return juce::Font(opts);
 #else
-        juce::Font f(mono ? juce::Font::getDefaultMonospacedFontName() : juce::Font::getDefaultSansSerifFontName(),
-                     size, bold ? juce::Font::bold : juce::Font::plain);
-        return f;
+        return juce::Font(mono ? juce::Font::getDefaultMonospacedFontName() : juce::Font::getDefaultSansSerifFontName(),
+                          size, bold ? juce::Font::bold : juce::Font::plain);
 #endif
     }
 
-    static const juce::Colour bgWindow       { 0xff2b2e31 };
-    static const juce::Colour bgToolbar      { 0xff33363a };
-    static const juce::Colour bgPanel        { 0xff26292c };
-    static const juce::Colour bgInset        { 0xff1b1d1f };
-    static const juce::Colour borderMain     { 0xff45494f };
-    static const juce::Colour borderSubtle   { 0xff3a3e44 };
-    static const juce::Colour borderSep      { 0xff35393e };
-    static const juce::Colour dialBody       { 0xff383c40 };
-    static const juce::Colour dialRim        { 0xff52575e };
-    static const juce::Colour dialTrack      { 0xff191b1d };
-    static const juce::Colour textPrimary    { 0xffe4e6e9 };
-    static const juce::Colour textLabel      { 0xffd0d3d6 };
-    static const juce::Colour textMuted      { 0xff9ba0a6 };
-    static const juce::Colour accentTeal     { 0xff5ca691 };
-    static const juce::Colour accentTealHi   { 0xff7dc4af };
-    static const juce::Colour accentAmber    { 0xffc99a4e };
-    static const juce::Colour accentBlue     { 0xff7aa3cc };
-    static const juce::Colour accentRed      { 0xff8a4646 };
-    static const juce::Colour accentGreenBtn { 0xff3f8e72 };
+    static const juce::Colour bgWindow       { 0xff333333 };
+    static const juce::Colour bgGroup        { 0xff333333 };
+    static const juce::Colour bgInset        { 0xff282828 };
+    static const juce::Colour bgWaveform     { 0xff1a1a1a };
+    static const juce::Colour bgButton       { 0xff404040 };
+    static const juce::Colour borderGroup    { 0xff565656 };
+    static const juce::Colour borderInset    { 0xff686868 };
+    static const juce::Colour borderWell     { 0xff585858 };
+    static const juce::Colour dividerLine    { 0xff4a4a4a };
+    static const juce::Colour textPrimary    { 0xffe8e8e8 };
+    static const juce::Colour textLabel      { 0xffdcdcdc };
+    static const juce::Colour textMuted      { 0xffa0a0a0 };
+    static const juce::Colour checkBlue      { 0xff409ee8 };
+    static const juce::Colour waveSage       { 0xff6b8273 };
+    static const juce::Colour waveSageLine   { 0xff7d9686 };
+    static const juce::Colour markerLine     { 0xffe8eaed };
+    static const juce::Colour fadeAmber      { 0xffcf9a4b };
+    static const juce::Colour adsrBlue       { 0xff4aa3e6 };
+    static const juce::Colour grainAmber     { 0xffd39f52 };
 }
 
-/** Minimal REAPER-inspired LookAndFeel for rotary dials, linear faders and flat buttons. */
-class ReaperGranularLookAndFeel : public juce::LookAndFeel_V4
+/** REAPER stock LookAndFeel: metallic linear faders, blue checkboxes and flat dark buttons. */
+class ReaperOptionBLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
-                          float sliderPosProportional, float rotaryStartAngle,
-                          float rotaryEndAngle, juce::Slider& slider) override
-    {
-        const float boundsSize = static_cast<float>(juce::jmin(width, height));
-        const float cx = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
-        const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
-        const float arcR = boundsSize * 0.5f - 3.0f;
-        const float dialR = juce::jmax(6.0f, arcR - 4.5f);
-
-        juce::Path bgArc;
-        bgArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
-        g.setColour(ReaperTheme::dialTrack);
-        g.strokePath(bgArc, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-        const float angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
-        if (sliderPosProportional > 0.005f) {
-            juce::Path valArc;
-            valArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, angle, true);
-            g.setColour(slider.findColour(juce::Slider::rotarySliderFillColourId));
-            g.strokePath(valArc, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-
-        const juce::Rectangle<float> dialBounds(cx - dialR, cy - dialR, dialR * 2.0f, dialR * 2.0f);
-        g.setColour(ReaperTheme::dialBody);
-        g.fillEllipse(dialBounds);
-        g.setColour(ReaperTheme::dialRim);
-        g.drawEllipse(dialBounds, 1.2f);
-
-        const float sinA = std::sin(angle);
-        const float cosA = -std::cos(angle);
-        const float r1 = dialR * 0.28f;
-        const float r2 = dialR * 0.80f;
-        g.setColour(ReaperTheme::textPrimary);
-        g.drawLine(cx + sinA * r1, cy + cosA * r1, cx + sinA * r2, cy + cosA * r2, 2.0f);
-    }
-
     void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPos, float /*minSliderPos*/, float /*maxSliderPos*/,
-                          const juce::Slider::SliderStyle /*style*/, juce::Slider& slider) override
+                          juce::Slider::SliderStyle style, juce::Slider& slider) override
     {
-        const float trackH = 6.0f;
-        const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
-        const float trackY = cy - trackH * 0.5f;
-        const float left = static_cast<float>(x) + 5.0f;
-        const float trackW = juce::jmax(10.0f, static_cast<float>(width) - 10.0f);
+        const bool isVertical = (style == juce::Slider::LinearVertical);
+        if (isVertical) {
+            const float cx = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
+            const float outerW = 26.0f;
+            const float outerX = cx - outerW * 0.5f;
+            const float outerY = static_cast<float>(y) + 2.0f;
+            const float outerH = juce::jmax(20.0f, static_cast<float>(height) - 4.0f);
 
-        g.setColour(ReaperTheme::bgInset);
-        g.fillRoundedRectangle(left, trackY, trackW, trackH, 2.0f);
-        g.setColour(ReaperTheme::borderSubtle);
-        g.drawRoundedRectangle(left, trackY, trackW, trackH, 2.0f, 1.0f);
+            // ReaComp outer recessed fader well
+            juce::ColourGradient wellGrad(juce::Colour(0xff2d2d2d), outerX, outerY,
+                                          juce::Colour(0xff232323), outerX + outerW, outerY, false);
+            g.setGradientFill(wellGrad);
+            g.fillRoundedRectangle(outerX, outerY, outerW, outerH, 2.0f);
+            g.setColour(ReaperTheme::borderWell);
+            g.drawRoundedRectangle(outerX, outerY, outerW, outerH, 2.0f, 1.0f);
 
-        const float clampedPos = juce::jlimit(left, left + trackW, sliderPos);
-        const float fillW = clampedPos - left;
-        if (fillW > 1.0f) {
-            g.setColour(slider.findColour(juce::Slider::trackColourId));
-            g.fillRoundedRectangle(left, trackY, fillW, trackH, 2.0f);
+            // Subtle unity / center tick across well
+            const float midTickY = outerY + outerH * 0.42f;
+            g.setColour(juce::Colour(0xff141414));
+            g.drawHorizontalLine(juce::roundToInt(midTickY), outerX + 2.0f, outerX + outerW - 2.0f);
+
+            // Inner dark vertical slot
+            const float top = outerY + 10.0f;
+            const float trackH = juce::jmax(16.0f, outerH - 20.0f);
+            const float trackW = 3.5f;
+            const float trackX = cx - trackW * 0.5f;
+            g.setColour(juce::Colour(0xff141414));
+            g.fillRoundedRectangle(trackX, top, trackW, trackH, 1.2f);
+            g.setColour(juce::Colour(0xff464646));
+            g.drawVerticalLine(juce::roundToInt(trackX + trackW), top + 1.0f, top + trackH - 1.0f);
+
+            const float clampedY = juce::jlimit(top, top + trackH, sliderPos);
+            const float r = 7.5f;
+            const juce::Rectangle<float> cap(cx - r, clampedY - r, r * 2.0f, r * 2.0f);
+            juce::ColourGradient grad(juce::Colour(0xffdfe3e8), cap.getX(), cap.getY(),
+                                      juce::Colour(0xff6b6e74), cap.getX(), cap.getBottom(), false);
+            grad.addColour(0.45, juce::Colour(0xffcbbbc6));
+            g.setGradientFill(grad);
+            g.fillEllipse(cap);
+            g.setColour(juce::Colour(0xff161616));
+            g.drawEllipse(cap, 1.1f);
+            g.setColour(juce::Colour(0xff1e1e20));
+            g.drawHorizontalLine(juce::roundToInt(clampedY), cap.getX() + 2.0f, cap.getRight() - 2.0f);
+            g.setColour(juce::Colour(0xffeeeef0).withAlpha(0.75f));
+            g.drawHorizontalLine(juce::roundToInt(clampedY) + 1, cap.getX() + 3.0f, cap.getRight() - 3.0f);
+            return;
         }
 
-        const juce::Rectangle<float> cap(clampedPos - 5.0f, cy - 7.0f, 10.0f, 14.0f);
-        g.setColour(juce::Colour(0xffaeb4bc));
-        g.fillRoundedRectangle(cap, 2.0f);
-        g.setColour(ReaperTheme::dialTrack);
-        g.drawRoundedRectangle(cap, 2.0f, 1.1f);
+        // ReaComp horizontal recessed slider well
+        const float outerH = juce::jmin(19.0f, static_cast<float>(height) - 2.0f);
+        const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+        const float outerY = cy - outerH * 0.5f;
+        const float outerX = static_cast<float>(x) + 1.0f;
+        const float outerW = juce::jmax(20.0f, static_cast<float>(width) - 2.0f);
+
+        juce::ColourGradient wellGrad(juce::Colour(0xff2e2e2e), outerX, outerY,
+                                      juce::Colour(0xff232323), outerX, outerY + outerH, false);
+        g.setGradientFill(wellGrad);
+        g.fillRoundedRectangle(outerX, outerY, outerW, outerH, 2.0f);
+        g.setColour(ReaperTheme::borderWell);
+        g.drawRoundedRectangle(outerX, outerY, outerW, outerH, 2.0f, 1.0f);
+
+        // Inner dark horizontal slot
+        const float left = outerX + 8.0f;
+        const float trackW = juce::jmax(10.0f, outerW - 16.0f);
+        const float trackH = 3.0f;
+        const float trackY = cy - trackH * 0.5f;
+        g.setColour(juce::Colour(0xff141414));
+        g.fillRoundedRectangle(left, trackY, trackW, trackH, 1.0f);
+        g.setColour(juce::Colour(0xff4a4a4a));
+        g.drawHorizontalLine(juce::roundToInt(trackY + trackH), left + 1.0f, left + trackW - 1.0f);
+
+        if (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0) {
+            const float zeroProp = static_cast<float>((0.0 - slider.getMinimum()) / (slider.getMaximum() - slider.getMinimum()));
+            const float zx = left + zeroProp * trackW;
+            g.setColour(juce::Colour(0xff52555a));
+            g.drawVerticalLine(juce::roundToInt(zx), outerY + 2.0f, outerY + outerH - 2.0f);
+        }
+
+        const float clampedPos = juce::jlimit(left, left + trackW, sliderPos);
+        const float r = 7.4f;
+        const juce::Rectangle<float> cap(clampedPos - r, cy - r, r * 2.0f, r * 2.0f);
+        juce::ColourGradient grad(juce::Colour(0xff72757b), cap.getX(), cap.getY(),
+                                  juce::Colour(0xffe4e7ec), cap.getRight(), cap.getY(), false);
+        grad.addColour(0.48, juce::Colour(0xffcbbbc6));
+        g.setGradientFill(grad);
+        g.fillEllipse(cap);
+        g.setColour(juce::Colour(0xff161616));
+        g.drawEllipse(cap, 1.1f);
+        g.setColour(juce::Colour(0xff1e1e20));
+        g.drawVerticalLine(juce::roundToInt(clampedPos), cap.getY() + 2.0f, cap.getBottom() - 2.0f);
+        g.setColour(juce::Colour(0xffeeeef0).withAlpha(0.75f));
+        g.drawVerticalLine(juce::roundToInt(clampedPos) + 1, cap.getY() + 2.5f, cap.getBottom() - 2.5f);
+    }
+
+    void drawTickBox(juce::Graphics& g, juce::Component& /*component*/,
+                     float x, float y, float w, float h,
+                     bool ticked, bool isEnabled,
+                     bool shouldDrawButtonAsHighlighted, bool /*shouldDrawButtonAsDown*/) override
+    {
+        const float boxSize = juce::jmin(w, h, 15.0f);
+        const juce::Rectangle<float> box(x + (w - boxSize) * 0.5f, y + (h - boxSize) * 0.5f, boxSize, boxSize);
+
+        if (ticked) {
+            g.setColour(shouldDrawButtonAsHighlighted ? ReaperTheme::checkBlue.brighter(0.12f) : ReaperTheme::checkBlue);
+            g.fillRoundedRectangle(box, 2.0f);
+            g.setColour(ReaperTheme::checkBlue.brighter(0.25f));
+            g.drawRoundedRectangle(box, 2.0f, 1.0f);
+
+            juce::Path tick;
+            tick.startNewSubPath(box.getX() + boxSize * 0.22f, box.getY() + boxSize * 0.52f);
+            tick.lineTo(box.getX() + boxSize * 0.43f, box.getY() + boxSize * 0.74f);
+            tick.lineTo(box.getX() + boxSize * 0.78f, box.getY() + boxSize * 0.26f);
+            g.setColour(juce::Colours::white.withAlpha(isEnabled ? 1.0f : 0.5f));
+            g.strokePath(tick, juce::PathStrokeType(1.9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        } else {
+            g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0xff343434) : juce::Colour(0xff2a2a2a));
+            g.fillRoundedRectangle(box, 2.0f);
+            g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0xff999999) : juce::Colour(0xff848484));
+            g.drawRoundedRectangle(box, 2.0f, 1.0f);
+        }
+    }
+
+    void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
+                          bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
+    {
+        const float boxSize = 15.0f;
+        const float boxY = (static_cast<float>(button.getHeight()) - boxSize) * 0.5f;
+        drawTickBox(g, button, 2.0f, boxY, boxSize, boxSize,
+                    button.getToggleState(), button.isEnabled(),
+                    shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+
+        g.setColour(button.isEnabled() ? ReaperTheme::textLabel : ReaperTheme::textMuted);
+        g.setFont(ReaperTheme::makeFont(12.0f, false));
+        g.drawFittedText(button.getButtonText(),
+                         juce::Rectangle<int>(22, 0, button.getWidth() - 22, button.getHeight()),
+                         juce::Justification::centredLeft, 1);
     }
 
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,
-                              const juce::Colour& backgroundColour,
+                              const juce::Colour& /*backgroundColour*/,
                               bool shouldDrawButtonAsHighlighted,
                               bool shouldDrawButtonAsDown) override
     {
         auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
-        auto base = backgroundColour;
+        auto topCol = juce::Colour(0xff4a4a4a);
+        auto botCol = juce::Colour(0xff383838);
         if (shouldDrawButtonAsDown) {
-            base = base.darker(0.15f);
+            topCol = juce::Colour(0xff343434);
+            botCol = juce::Colour(0xff2c2c2c);
         } else if (shouldDrawButtonAsHighlighted) {
-            base = base.brighter(0.08f);
+            topCol = juce::Colour(0xff545454);
+            botCol = juce::Colour(0xff404040);
         }
-        g.setColour(base);
-        g.fillRoundedRectangle(bounds, 3.0f);
-        g.setColour(button.findColour(juce::ComboBox::outlineColourId));
-        g.drawRoundedRectangle(bounds, 3.0f, 1.0f);
+        juce::ColourGradient grad(topCol, bounds.getTopLeft(), botCol, bounds.getBottomLeft(), false);
+        g.setGradientFill(grad);
+        g.fillRoundedRectangle(bounds, 2.5f);
+        g.setColour(juce::Colour(0xff6b6b6b));
+        g.drawRoundedRectangle(bounds, 2.5f, 1.0f);
     }
 
     void drawButtonText(juce::Graphics& g, juce::TextButton& button,
                         bool /*shouldDrawButtonAsHighlighted*/,
                         bool /*shouldDrawButtonAsDown*/) override
     {
-        g.setFont(ReaperTheme::makeFont(12.0f, true));
-        g.setColour(button.findColour(button.getToggleState()
-            ? juce::TextButton::textColourOnId
-            : juce::TextButton::textColourOffId));
+        g.setFont(ReaperTheme::makeFont(12.0f, false));
+        g.setColour(ReaperTheme::textPrimary);
         g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(6, 2),
                          juce::Justification::centred, 1);
     }
@@ -115888,83 +115966,59 @@ private:
     std::map<juce::String, ParamSlot> fSlots;
 };
 
-/** Rotary knob with REAPER styling, title and formatted numeric readout below. */
-class RotaryKnobControl : public juce::Component
+/** REAPER stock horizontal row: [Label:] [====O====] [ValueBox] [Unit] */
+class ReaperSliderRow : public juce::Component
 {
 public:
     using Formatter = std::function<juce::String(double)>;
+    using Parser = std::function<double(double)>;
 
-    RotaryKnobControl(const juce::String& title, juce::Colour accentColour, Formatter formatter)
-        : fTitle(title), fFormatter(std::move(formatter))
+    ReaperSliderRow(const juce::String& title, const juce::String& unit,
+                    Formatter formatter, Parser parser = nullptr,
+                    const juce::String& tooltip = {})
+        : fFormatter(std::move(formatter)), fParser(std::move(parser))
     {
-        fSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-        fSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        fSlider.setColour(juce::Slider::rotarySliderFillColourId, accentColour);
-        fSlider.onValueChange = [this] { updateReadout(); };
-        addAndMakeVisible(fSlider);
-
-        fNameLabel.setText(fTitle, juce::dontSendNotification);
-        fNameLabel.setJustificationType(juce::Justification::centred);
-        fNameLabel.setFont(ReaperTheme::makeFont(11.5f, false));
-        fNameLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
-        addAndMakeVisible(fNameLabel);
-
-        fValueLabel.setJustificationType(juce::Justification::centred);
-        fValueLabel.setFont(ReaperTheme::makeFont(11.0f, false, true));
-        fValueLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
-        addAndMakeVisible(fValueLabel);
-    }
-
-    juce::Slider& getSlider() { return fSlider; }
-
-    void updateReadout()
-    {
-        if (fFormatter) {
-            fValueLabel.setText(fFormatter(fSlider.getValue()), juce::dontSendNotification);
-        }
-    }
-
-    void resized() override
-    {
-        auto r = getLocalBounds();
-        fValueLabel.setBounds(r.removeFromBottom(16));
-        fNameLabel.setBounds(r.removeFromBottom(16));
-        fSlider.setBounds(r.reduced(2, 2));
-    }
-
-private:
-    juce::String fTitle;
-    Formatter fFormatter;
-    juce::Slider fSlider;
-    juce::Label fNameLabel;
-    juce::Label fValueLabel;
-};
-
-/** Horizontal REAPER-style fader with label on top-left and formatted readout on top-right. */
-class LinearSliderControl : public juce::Component
-{
-public:
-    using Formatter = std::function<juce::String(double)>;
-
-    LinearSliderControl(const juce::String& title, juce::Colour accentColour, Formatter formatter)
-        : fFormatter(std::move(formatter))
-    {
-        fNameLabel.setText(title, juce::dontSendNotification);
-        fNameLabel.setJustificationType(juce::Justification::centredLeft);
+        fNameLabel.setText(title + ":", juce::dontSendNotification);
+        fNameLabel.setJustificationType(juce::Justification::centredRight);
         fNameLabel.setFont(ReaperTheme::makeFont(12.0f, false));
         fNameLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+        if (tooltip.isNotEmpty()) fNameLabel.setTooltip(tooltip);
         addAndMakeVisible(fNameLabel);
-
-        fValueLabel.setJustificationType(juce::Justification::centredRight);
-        fValueLabel.setFont(ReaperTheme::makeFont(11.5f, false, true));
-        fValueLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
-        addAndMakeVisible(fValueLabel);
 
         fSlider.setSliderStyle(juce::Slider::LinearHorizontal);
         fSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        fSlider.setColour(juce::Slider::trackColourId, accentColour);
+        if (tooltip.isNotEmpty()) fSlider.setTooltip(tooltip);
         fSlider.onValueChange = [this] { updateReadout(); };
         addAndMakeVisible(fSlider);
+
+        fValueLabel.setJustificationType(juce::Justification::centredLeft);
+        fValueLabel.setFont(ReaperTheme::makeFont(12.0f, false));
+        fValueLabel.setColour(juce::Label::backgroundColourId, ReaperTheme::bgInset);
+        fValueLabel.setColour(juce::Label::outlineColourId, ReaperTheme::borderInset);
+        fValueLabel.setColour(juce::Label::textColourId, ReaperTheme::textPrimary);
+        fValueLabel.setColour(juce::Label::backgroundWhenEditingColourId, ReaperTheme::bgInset);
+        fValueLabel.setColour(juce::Label::textWhenEditingColourId, ReaperTheme::textPrimary);
+        fValueLabel.setColour(juce::Label::outlineWhenEditingColourId, ReaperTheme::checkBlue);
+        fValueLabel.setBorderSize(juce::BorderSize<int>(1, 4, 1, 2));
+        fValueLabel.setEditable(false, true, false);
+        fValueLabel.setTooltip("Double-clic pour saisir une valeur");
+        fValueLabel.onTextChange = [this] {
+            const juce::String raw = fValueLabel.getText().trim().replaceCharacter(',', '.');
+            const double parsedNum = raw.getDoubleValue();
+            if (raw.isNotEmpty() && raw.containsAnyOf("0123456789")) {
+                const double mapped = fParser ? fParser(parsedNum) : parsedNum;
+                const double clamped = juce::jlimit(fSlider.getMinimum(), fSlider.getMaximum(), mapped);
+                fSlider.setValue(clamped, juce::sendNotificationSync);
+            }
+            updateReadout();
+        };
+        addAndMakeVisible(fValueLabel);
+
+        fUnitLabel.setText(unit, juce::dontSendNotification);
+        fUnitLabel.setJustificationType(juce::Justification::centredLeft);
+        fUnitLabel.setFont(ReaperTheme::makeFont(12.0f, false));
+        fUnitLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+        addAndMakeVisible(fUnitLabel);
     }
 
     juce::Slider& getSlider() { return fSlider; }
@@ -115979,20 +116033,86 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
-        auto header = r.removeFromTop(18);
-        fValueLabel.setBounds(header.removeFromRight(68));
-        fNameLabel.setBounds(header);
+        fNameLabel.setBounds(r.removeFromLeft(74));
+        r.removeFromLeft(5);
+        fUnitLabel.setBounds(r.removeFromRight(24));
+        r.removeFromRight(3);
+        fValueLabel.setBounds(r.removeFromRight(42).reduced(0, 2));
+        r.removeFromRight(4);
         fSlider.setBounds(r);
     }
 
 private:
     Formatter fFormatter;
+    Parser fParser;
     juce::Label fNameLabel;
-    juce::Label fValueLabel;
     juce::Slider fSlider;
+    juce::Label fValueLabel;
+    juce::Label fUnitLabel;
 };
 
-/** Displays the loaded sample waveform, Start/End markers, Jitter range and grain particles. */
+/** Right-edge vertical REAPER volume fader with inset numeric readout at bottom. */
+class ReaperVolumeStrip : public juce::Component
+{
+public:
+    ReaperVolumeStrip()
+    {
+        fTitleLabel.setText("Volume:", juce::dontSendNotification);
+        fTitleLabel.setJustificationType(juce::Justification::centred);
+        fTitleLabel.setFont(ReaperTheme::makeFont(12.0f, false));
+        fTitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+        addAndMakeVisible(fTitleLabel);
+
+        fSlider.setSliderStyle(juce::Slider::LinearVertical);
+        fSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        fSlider.setTooltip("Volume de sortie global");
+        fSlider.onValueChange = [this] { updateReadout(); };
+        addAndMakeVisible(fSlider);
+
+        fValueLabel.setJustificationType(juce::Justification::centred);
+        fValueLabel.setFont(ReaperTheme::makeFont(12.0f, false));
+        fValueLabel.setColour(juce::Label::backgroundColourId, ReaperTheme::bgInset);
+        fValueLabel.setColour(juce::Label::outlineColourId, ReaperTheme::borderInset);
+        fValueLabel.setColour(juce::Label::textColourId, ReaperTheme::textPrimary);
+        fValueLabel.setColour(juce::Label::backgroundWhenEditingColourId, ReaperTheme::bgInset);
+        fValueLabel.setColour(juce::Label::textWhenEditingColourId, ReaperTheme::textPrimary);
+        fValueLabel.setColour(juce::Label::outlineWhenEditingColourId, ReaperTheme::checkBlue);
+        fValueLabel.setEditable(false, true, false);
+        fValueLabel.onTextChange = [this] {
+            const juce::String raw = fValueLabel.getText().trim().replaceCharacter(',', '.');
+            if (raw.isNotEmpty() && raw.containsAnyOf("0123456789")) {
+                const double v = juce::jlimit(fSlider.getMinimum(), fSlider.getMaximum(), raw.getDoubleValue() / 100.0);
+                fSlider.setValue(v, juce::sendNotificationSync);
+            }
+            updateReadout();
+        };
+        addAndMakeVisible(fValueLabel);
+    }
+
+    juce::Slider& getSlider() { return fSlider; }
+
+    void updateReadout()
+    {
+        fValueLabel.setText(juce::String(juce::roundToInt(fSlider.getValue() * 100.0)) + "%", juce::dontSendNotification);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        fTitleLabel.setBounds(r.removeFromTop(18));
+        r.removeFromTop(4);
+        fValueLabel.setBounds(r.removeFromBottom(22).reduced(4, 0));
+        r.removeFromBottom(6);
+        fSlider.setBounds(r);
+    }
+
+private:
+    juce::Label fTitleLabel;
+    juce::Slider fSlider;
+    juce::Label fValueLabel;
+};
+
+/** Displays sample waveform, Start/End markers, Fade In/Out handles, One-Shot ADSR overlay & grain particles. */
 class WaveformDisplayComponent : public juce::Component
 {
 public:
@@ -116059,35 +116179,22 @@ public:
     void paint(juce::Graphics& g) override
     {
         auto b = getLocalBounds().toFloat();
-        g.setColour(ReaperTheme::bgInset);
+        g.setColour(ReaperTheme::bgWaveform);
         g.fillRect(b);
-        g.setColour(ReaperTheme::borderSubtle);
+        g.setColour(ReaperTheme::borderWell);
         g.drawRect(b, 1.0f);
-
-        // Subtle REAPER ruler grid
-        g.setColour(juce::Colours::white.withAlpha(0.06f));
-        for (int i = 1; i < 8; ++i) {
-            const float gx = b.getX() + b.getWidth() * (static_cast<float>(i) / 8.0f);
-            g.drawVerticalLine(juce::roundToInt(gx), b.getY(), b.getBottom());
-        }
-        g.drawHorizontalLine(juce::roundToInt(b.getCentreY()), b.getX(), b.getRight());
 
         const float wStart = juce::jmin(fStartNorm, fEndNorm - 0.01f);
         const float wEnd = juce::jmax(fEndNorm, fStartNorm + 0.01f);
         const float sx = b.getX() + wStart * b.getWidth();
         const float ex = b.getX() + wEnd * b.getWidth();
 
-        // Jitter halo + active selection window
-        const float jitPx = juce::jmin(b.getWidth() * 0.2f, (fJitterSamples / 44100.0f) * b.getWidth() * 0.35f);
-        g.setColour(ReaperTheme::accentAmber.withAlpha(0.08f));
-        g.fillRect(juce::jmax(b.getX(), sx - jitPx * 0.5f), b.getY(),
-                   juce::jmin(b.getWidth(), (ex - sx) + jitPx), b.getHeight());
-        g.setColour(ReaperTheme::accentTeal.withAlpha(0.13f));
-        g.fillRect(sx, b.getY(), juce::jmax(1.0f, ex - sx), b.getHeight());
+        g.setColour(juce::Colours::black.withAlpha(0.26f));
+        if (sx > b.getX()) g.fillRect(b.getX(), b.getY(), sx - b.getX(), b.getHeight());
+        if (ex < b.getRight()) g.fillRect(ex, b.getY(), b.getRight() - ex, b.getHeight());
 
-        // Waveform envelope from real soundfile peaks
         const float midY = b.getCentreY();
-        const float halfH = b.getHeight() * 0.44f;
+        const float halfH = b.getHeight() * 0.43f;
         if (!fPeaks.empty()) {
             juce::Path fillPath;
             const int n = static_cast<int>(fPeaks.size());
@@ -116101,64 +116208,35 @@ public:
                 fillPath.lineTo(px, midY - fPeaks[static_cast<size_t>(i)].minVal * halfH);
             }
             fillPath.closeSubPath();
-            g.setColour(ReaperTheme::accentTeal.withAlpha(0.28f));
+            g.setColour(ReaperTheme::waveSage.withAlpha(0.55f));
             g.fillPath(fillPath);
-            g.setColour(juce::Colour(0xff6bb29d));
-            g.strokePath(fillPath, juce::PathStrokeType(1.1f));
+            g.setColour(ReaperTheme::waveSageLine.withAlpha(0.88f));
+            g.strokePath(fillPath, juce::PathStrokeType(1.0f));
         } else {
             g.setColour(ReaperTheme::textMuted);
             g.setFont(ReaperTheme::makeFont(12.0f));
             g.drawText("Aucun sample charge", b, juce::Justification::centred);
         }
 
-        // Grain particles
-        for (const auto& p : fParticles) {
-            const float alpha = std::sin(p.life * juce::MathConstants<float>::pi);
-            if (alpha <= 0.02f) continue;
-            const float px = b.getX() + p.x * b.getWidth();
-            const float py = b.getY() + p.y * b.getHeight();
-            const float r = 2.5f + alpha * 3.0f;
-            g.setColour(ReaperTheme::accentAmber.withAlpha(alpha * 0.72f));
-            g.fillEllipse(px - r, py - r, r * 2.0f, r * 2.0f);
-        }
-
-        // Start / End crisp vertical markers & tags
-        drawMarker(g, b, sx, "START", true);
-        drawMarker(g, b, ex, "END", false);
-
-        // Fade In / Fade Out curves & draggable handles
         const float spanPx = juce::jmax(2.0f, ex - sx);
-        const float fadeTopY = b.getY() + 26.0f;
-        const float fadeBotY = b.getBottom() - 2.0f;
-        const float fiX = sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f);
-        const float foX = ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f);
+        if (fIsHovered || fDragTarget != DragTarget::None) {
+            const float fadeTopY = b.getY() + 24.0f;
+            const float fadeBotY = b.getBottom() - 2.0f;
+            const float fiX = juce::jlimit(sx + 1.0f, ex - 1.0f, sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f));
+            const float foX = juce::jlimit(sx + 1.0f, ex - 1.0f, ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f));
 
-        juce::Path fiPath;
-        fiPath.startNewSubPath(sx, fadeBotY);
-        fiPath.lineTo(fiX, fadeTopY);
-        fiPath.lineTo(sx, fadeTopY);
-        fiPath.closeSubPath();
-        g.setColour(juce::Colours::black.withAlpha(0.32f));
-        g.fillPath(fiPath);
-        g.setColour(ReaperTheme::accentAmber.withAlpha(0.85f));
-        g.drawLine(sx, fadeBotY, fiX, fadeTopY, 1.5f);
-        g.fillEllipse(fiX - 4.5f, fadeTopY - 4.5f, 9.0f, 9.0f);
+            g.setColour(ReaperTheme::fadeAmber.withAlpha(0.75f));
+            g.drawLine(sx, fadeBotY, fiX, fadeTopY, 1.2f);
+            g.fillEllipse(fiX - 3.5f, fadeTopY - 3.5f, 7.0f, 7.0f);
 
-        juce::Path foPath;
-        foPath.startNewSubPath(ex, fadeBotY);
-        foPath.lineTo(foX, fadeTopY);
-        foPath.lineTo(ex, fadeTopY);
-        foPath.closeSubPath();
-        g.setColour(juce::Colours::black.withAlpha(0.32f));
-        g.fillPath(foPath);
-        g.setColour(ReaperTheme::accentAmber.withAlpha(0.85f));
-        g.drawLine(foX, fadeTopY, ex, fadeBotY, 1.5f);
-        g.fillEllipse(foX - 4.5f, fadeTopY - 4.5f, 9.0f, 9.0f);
+            g.drawLine(foX, fadeTopY, ex, fadeBotY, 1.2f);
+            g.fillEllipse(foX - 3.5f, fadeTopY - 3.5f, 7.0f, 7.0f);
+        }
 
         // One-shot ADSR envelope visualization (lines + points)
         if (fIsOneShot) {
-            const float envTop = b.getY() + 26.0f;
-            const float envBot = b.getBottom() - 8.0f;
+            const float envTop = b.getY() + 24.0f;
+            const float envBot = b.getBottom() - 6.0f;
             const float ax = sx + spanPx * (0.04f + (fAdsrA / 0.49f) * 0.30f);
             const float dx = ax + spanPx * (0.04f + (fAdsrD / 0.49f) * 0.24f);
             const float sy = envBot - fAdsrS * (envBot - envTop);
@@ -116172,17 +116250,32 @@ public:
                 { ex, envBot }
             };
 
-            g.setColour(ReaperTheme::accentBlue.withAlpha(0.9f));
+            g.setColour(ReaperTheme::adsrBlue.withAlpha(0.92f));
             for (int i = 0; i < 4; ++i) {
-                g.drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, 1.8f);
+                g.drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, 1.7f);
             }
             for (int i = 0; i < 5; ++i) {
                 g.setColour(ReaperTheme::bgInset);
-                g.fillEllipse(pts[i].x - 4.0f, pts[i].y - 4.0f, 8.0f, 8.0f);
-                g.setColour(ReaperTheme::accentBlue);
-                g.fillEllipse(pts[i].x - 3.0f, pts[i].y - 3.0f, 6.0f, 6.0f);
+                g.fillEllipse(pts[i].x - 3.8f, pts[i].y - 3.8f, 7.6f, 7.6f);
+                g.setColour(ReaperTheme::adsrBlue);
+                g.fillEllipse(pts[i].x - 2.6f, pts[i].y - 2.6f, 5.2f, 5.2f);
             }
         }
+
+        drawMarker(g, b, sx, "Start", true);
+        drawMarker(g, b, ex, "End", false);
+    }
+
+    void mouseEnter(const juce::MouseEvent&) override
+    {
+        fIsHovered = true;
+        repaint();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        fIsHovered = false;
+        repaint();
     }
 
     void mouseMove(const juce::MouseEvent& e) override
@@ -116193,7 +116286,7 @@ public:
         const float spanPx = juce::jmax(2.0f, ex - sx);
         const float fiX = sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f);
         const float foX = ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f);
-        const float fadeTopY = 26.0f;
+        const float fadeTopY = 24.0f;
 
         const bool nearFade = (e.position.getDistanceFrom({ fiX, fadeTopY }) < 10.0f)
                            || (e.position.getDistanceFrom({ foX, fadeTopY }) < 10.0f);
@@ -116210,7 +116303,7 @@ public:
         const float spanPx = juce::jmax(2.0f, ex - sx);
         const float fiX = sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f);
         const float foX = ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f);
-        const float fadeTopY = 26.0f;
+        const float fadeTopY = 24.0f;
 
         if (e.position.getDistanceFrom({ fiX, fadeTopY }) < 11.0f) {
             fDragTarget = DragTarget::FadeIn;
@@ -116241,21 +116334,17 @@ private:
     void drawMarker(juce::Graphics& g, const juce::Rectangle<float>& b, float xPos, const juce::String& label, bool isStart)
     {
         const float clampedX = juce::jlimit(b.getX() + 1.0f, b.getRight() - 1.0f, xPos);
-        g.setColour(ReaperTheme::accentTealHi);
+        g.setColour(ReaperTheme::markerLine);
         g.drawVerticalLine(juce::roundToInt(clampedX), b.getY(), b.getBottom());
 
-        const float tagW = isStart ? 46.0f : 36.0f;
-        const float tagH = 16.0f;
-        const float tagX = juce::jlimit(b.getX() + 2.0f, b.getRight() - tagW - 2.0f, clampedX - tagW * 0.5f);
-        const juce::Rectangle<float> tagRect(tagX, b.getY() + 4.0f, tagW, tagH);
-
-        g.setColour(juce::Colour(0xff2d5247));
-        g.fillRoundedRectangle(tagRect, 2.0f);
-        g.setColour(ReaperTheme::accentTeal);
-        g.drawRoundedRectangle(tagRect, 2.0f, 1.0f);
         g.setColour(ReaperTheme::textPrimary);
-        g.setFont(ReaperTheme::makeFont(10.5f, true));
-        g.drawText(label, tagRect, juce::Justification::centred);
+        g.setFont(ReaperTheme::makeFont(11.5f, false));
+        const float labelW = isStart ? 36.0f : 30.0f;
+        const float safeX = (clampedX + 4.0f + labelW <= b.getRight() - 2.0f)
+            ? (clampedX + 4.0f)
+            : (clampedX - labelW - 3.0f);
+        g.drawText(label, juce::Rectangle<float>(safeX, b.getY() + 4.0f, 36.0f, 16.0f),
+                   juce::Justification::centredLeft);
     }
 
     void applyDragAtX(float x)
@@ -116297,116 +116386,7 @@ private:
     float fTrigFreqHz = 10.0f;
     float fStereo = 0.0f;
     DragTarget fDragTarget = DragTarget::None;
-};
-
-/** Small trapezoid preview of grain Attack / Sustain / Release envelope. */
-class EnvelopePreviewComponent : public juce::Component
-{
-public:
-    void setAttackRelease(float attack, float release)
-    {
-        const float a = juce::jlimit(0.01f, 0.49f, attack);
-        const float r = juce::jlimit(0.01f, 0.49f, release);
-        if (std::abs(a - fAttack) > 0.001f || std::abs(r - fRelease) > 0.001f) {
-            fAttack = a;
-            fRelease = r;
-            repaint();
-        }
-    }
-
-    void paint(juce::Graphics& g) override
-    {
-        auto b = getLocalBounds().toFloat();
-        g.setColour(ReaperTheme::bgInset);
-        g.fillRoundedRectangle(b, 2.0f);
-        g.setColour(ReaperTheme::borderSubtle);
-        g.drawRoundedRectangle(b, 2.0f, 1.0f);
-
-        auto inner = b.reduced(6.0f, 4.0f);
-        const float ax = inner.getX() + fAttack * inner.getWidth();
-        const float rx = inner.getRight() - fRelease * inner.getWidth();
-
-        juce::Path env;
-        env.startNewSubPath(inner.getX(), inner.getBottom());
-        env.lineTo(ax, inner.getY());
-        env.lineTo(juce::jmax(ax, rx), inner.getY());
-        env.lineTo(inner.getRight(), inner.getBottom());
-
-        juce::Path fill(env);
-        fill.closeSubPath();
-        g.setColour(ReaperTheme::accentAmber.withAlpha(0.18f));
-        g.fillPath(fill);
-        g.setColour(ReaperTheme::accentAmber);
-        g.strokePath(env, juce::PathStrokeType(1.6f));
-    }
-
-private:
-    float fAttack = 0.25f;
-    float fRelease = 0.25f;
-};
-
-/** Compact ADSR envelope preview for One-shot mode. */
-class AdsrPreviewComponent : public juce::Component
-{
-public:
-    void setAdsr(float attack, float decay, float sustain, float release)
-    {
-        const float a = juce::jlimit(0.0f, 0.49f, attack);
-        const float d = juce::jlimit(0.0f, 0.49f, decay);
-        const float s = juce::jlimit(0.0f, 1.0f, sustain);
-        const float r = juce::jlimit(0.0f, 1.0f, release);
-        if (std::abs(a - fAttack) > 0.001f || std::abs(d - fDecay) > 0.001f
-            || std::abs(s - fSustain) > 0.001f || std::abs(r - fRelease) > 0.001f) {
-            fAttack = a;
-            fDecay = d;
-            fSustain = s;
-            fRelease = r;
-            repaint();
-        }
-    }
-
-    void paint(juce::Graphics& g) override
-    {
-        auto b = getLocalBounds().toFloat();
-        g.setColour(ReaperTheme::bgInset);
-        g.fillRoundedRectangle(b, 2.0f);
-        g.setColour(ReaperTheme::borderSubtle);
-        g.drawRoundedRectangle(b, 2.0f, 1.0f);
-
-        auto inner = b.reduced(6.0f, 4.0f);
-        const float w = inner.getWidth();
-        const float aW = (fAttack / 0.49f) * 0.26f * w;
-        const float dW = (fDecay / 0.49f) * 0.26f * w;
-        const float rW = fRelease * 0.28f * w;
-        const float sW = juce::jmax(4.0f, w - aW - dW - rW);
-
-        const float x0 = inner.getX();
-        const float x1 = x0 + aW;
-        const float x2 = x1 + dW;
-        const float x3 = x2 + sW;
-        const float x4 = inner.getRight();
-        const float sy = inner.getBottom() - fSustain * inner.getHeight();
-
-        juce::Path env;
-        env.startNewSubPath(x0, inner.getBottom());
-        env.lineTo(x1, inner.getY());
-        env.lineTo(x2, sy);
-        env.lineTo(x3, sy);
-        env.lineTo(x4, inner.getBottom());
-
-        juce::Path fill(env);
-        fill.closeSubPath();
-        g.setColour(ReaperTheme::accentBlue.withAlpha(0.18f));
-        g.fillPath(fill);
-        g.setColour(ReaperTheme::accentBlue);
-        g.strokePath(env, juce::PathStrokeType(1.6f));
-    }
-
-private:
-    float fAttack = 0.1f;
-    float fDecay = 0.1f;
-    float fSustain = 1.0f;
-    float fRelease = 0.1f;
+    bool fIsHovered = false;
 };
 #endif
 
@@ -116415,112 +116395,179 @@ class FaustPlugInAudioProcessorEditor : public juce::AudioProcessorEditor
     , private juce::Timer
 #endif
 {
-    
-    public:
-        
-        FaustPlugInAudioProcessorEditor (FaustPlugInAudioProcessor&);
-        virtual ~FaustPlugInAudioProcessorEditor()
+public:
+    FaustPlugInAudioProcessorEditor (FaustPlugInAudioProcessor&);
+    virtual ~FaustPlugInAudioProcessorEditor()
 #ifndef PLUGIN_MAGIC
-            override
+        override
 #endif
-        ;
-        
-        void paint (juce::Graphics&) override;
-        void resized() override;
-    #ifndef PLUGIN_MAGIC
-        // Context menu: copy the current settings as a faust2juce -presets entry, or add
-        // them to a presets file
-        void mouseDown (const juce::MouseEvent&) override;
-    #endif
+    ;
 
-    private:
-
-        // This reference is provided as a quick way for your editor to
-        // access the processor object that created it.
-        FaustPlugInAudioProcessor& processor;
-
-        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FaustPlugInAudioProcessorEditor)
+    void paint (juce::Graphics&) override;
+    void resized() override;
 #ifndef PLUGIN_MAGIC
-        void timerCallback() override;
-        void updateWindowHeaderReadout();
+    void mouseDown (const juce::MouseEvent&) override;
+#endif
 
-        ReaperGranularLookAndFeel fLookAndFeel;
+private:
+    FaustPlugInAudioProcessor& processor;
 
-        // Top bar controls
-        juce::Label fTitleLabel;
-        juce::Label fSubtitleLabel;
-        juce::TextButton fMidiTransposeButton{ "MIDI: ON" };
-        juce::TextButton fLoopButton{ "LOOP" };
-        juce::TextButton fReverseButton{ "REVERSE" };
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FaustPlugInAudioProcessorEditor)
+#ifndef PLUGIN_MAGIC
+    void timerCallback() override;
+    void updateWindowHeaderReadout();
 
-        // Center waveform section
-        juce::Label fWaveSectionLabel;
-        juce::Label fWaveRangeLabel;
-        WaveformDisplayComponent fWaveformDisplay;
-        LinearSliderControl fStartSlider{ "Start", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        LinearSliderControl fEndSlider{ "End", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        LinearSliderControl fSpeedSlider{ "Scan Speed", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + "x"; } };
+    ReaperOptionBLookAndFeel fLookAndFeel;
 
-        // Card 1: Grain Envelope
-        juce::Label fEnvCardTitle;
-        EnvelopePreviewComponent fEnvelopePreview;
-        RotaryKnobControl fGrainSizeKnob{ "Size", ReaperTheme::accentAmber, [](double v) { return juce::String(v, 1) + " ms"; } };
-        RotaryKnobControl fGrainAttackKnob{ "Attack", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fGrainReleaseKnob{ "Release", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fRandGrainSizeKnob{ "Size Jitter", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+    // Top bar: soundfile + REAPER checkboxes
+    juce::ToggleButton fMidiToggle{ "Midi pitch" };
+    juce::ToggleButton fOneShotToggle{ "1-Shot" };
+    juce::ToggleButton fReverseToggle{ "Reverse" };
 
-        // Card 2: Density & Spray
-        juce::Label fSprayCardTitle;
-        RotaryKnobControl fTrigFreqKnob{ "Trigger", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " Hz"; } };
-        RotaryKnobControl fSprayRateKnob{ "Spray", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fJitterPosKnob{ "Pos. Jitter", ReaperTheme::accentTeal, [](double v) { return juce::String(juce::roundToInt(v)) + " smp"; } };
-        RotaryKnobControl fPitchJitterKnob{ "Pitch Jitter", ReaperTheme::accentTeal, [](double v) { return juce::String(v, 1) + " st"; } };
+    // Full-width waveform display
+    WaveformDisplayComponent fWaveformDisplay;
 
-        // Card 3: One-shot ADSR Envelope & Fades
-        juce::Label fAdsrCardTitle;
-        AdsrPreviewComponent fAdsrPreview;
-        RotaryKnobControl fOneshootAttackKnob{ "Attaque", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fOneshootDecayKnob{ "Decay", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fOneshootSustainKnob{ "Sustain", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fOneshootReleaseKnob{ "Release", ReaperTheme::accentBlue, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fFadeInKnob{ "Fade In", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + " s"; } };
-        RotaryKnobControl fFadeOutKnob{ "Fade Out", ReaperTheme::accentBlue, [](double v) { return juce::String(v, 2) + " s"; } };
+    // Left Column ("Sample & Grains" GroupBox): 5 Sample/Fade/Speed + 6 Grain/Spray rows
+    ReaperSliderRow fStartSlider{
+        "Start", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Point de depart dans le sample" };
+    ReaperSliderRow fEndSlider{
+        "End", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Point de fin dans le sample" };
+    ReaperSliderRow fFadeInSlider{
+        "Fade In", "ms",
+        [](double v) { return juce::String(juce::roundToInt(v * 1000.0)); },
+        [](double v) { return v / 1000.0; },
+        "Temps de fondu d'entree" };
+    ReaperSliderRow fFadeOutSlider{
+        "Fade Out", "ms",
+        [](double v) { return juce::String(juce::roundToInt(v * 1000.0)); },
+        [](double v) { return v / 1000.0; },
+        "Temps de fondu de sortie" };
+    ReaperSliderRow fSpeedSlider{
+        "Scan Speed", "x",
+        [](double v) { return juce::String(v, 2); },
+        nullptr,
+        "Vitesse de lecture de la tete granulaire" };
 
-        // Card 4: Pitch, Stereo & Master Volume
-        juce::Label fPitchCardTitle;
-        RotaryKnobControl fPitchSemiKnob{ "Semitone", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " st"; } };
-        RotaryKnobControl fPitchCentKnob{ "Detune", ReaperTheme::accentBlue, [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv) + " ct"; } };
-        RotaryKnobControl fStereoKnob{ "Spread", juce::Colour(0xff6bb29d), [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fRandVolKnob{ "Vol. Jitter", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
-        RotaryKnobControl fVolumeKnob{ "Volume", ReaperTheme::accentAmber, [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; } };
+    ReaperSliderRow fGrainSizeSlider{
+        "Size", "ms",
+        [](double v) { return juce::String(v, 1); },
+        nullptr,
+        "Duree moyenne de chaque grain" };
+    ReaperSliderRow fGrainAttackSlider{
+        "Attack", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Attaque du grain" };
+    ReaperSliderRow fGrainReleaseSlider{
+        "Release", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Relachement du grain" };
+    ReaperSliderRow fRandGrainSizeSlider{
+        "Size Jitter", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Variation aleatoire de la taille des grains" };
+    ReaperSliderRow fTrigFreqSlider{
+        "Trigger", "Hz",
+        [](double v) { return juce::String(v, 1); },
+        nullptr,
+        "Frequence de declenchement des grains" };
+    ReaperSliderRow fSprayRateSlider{
+        "Spray", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Dispersion temporelle du declenchement" };
 
-        // Declared after widgets so its items unregister slider/button listeners before widgets are destroyed
-        FaustParamBinder fParamBinder;
+    // Middle Column Top ("ADSR (1-Shot)" GroupBox): 4 rows
+    juce::Label fAdsrStatusLabel;
+    ReaperSliderRow fOneshootAttackSlider{
+        "Attack", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Attaque de l'enveloppe ADSR en mode 1-Shot" };
+    ReaperSliderRow fOneshootDecaySlider{
+        "Decay", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Declin de l'enveloppe ADSR en mode 1-Shot" };
+    ReaperSliderRow fOneshootSustainSlider{
+        "Sustain", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Niveau de maintien en mode 1-Shot" };
+    ReaperSliderRow fOneshootReleaseSlider{
+        "Release", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Relachement en mode 1-Shot" };
 
-        uint64_t fKnownWaveformVersion = 0;
+    // Middle Column Bottom ("Jitter & Pitch" GroupBox): 6 rows
+    ReaperSliderRow fJitterPosSlider{
+        "Pos. Jitter", "smp",
+        [](double v) { return juce::String(juce::roundToInt(v)); },
+        nullptr,
+        "Dispersion aleatoire de la position de lecture" };
+    ReaperSliderRow fPitchJitterSlider{
+        "Pitch Jitter", "st",
+        [](double v) { return juce::String(v, 1); },
+        nullptr,
+        "Variation aleatoire de hauteur par grain" };
+    ReaperSliderRow fRandVolSlider{
+        "Vol. Jitter", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Variation aleatoire du volume par grain" };
+    ReaperSliderRow fPitchSemiSlider{
+        "Semitone", "st",
+        [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv); },
+        nullptr,
+        "Transposition par demi-tons" };
+    ReaperSliderRow fPitchCentSlider{
+        "Detune", "ct",
+        [](double v) { const int iv = juce::roundToInt(v); return (iv > 0 ? "+" : "") + juce::String(iv); },
+        nullptr,
+        "Accordage fin en centiemes de demi-ton" };
+    ReaperSliderRow fStereoSlider{
+        "Spread", "%",
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)); },
+        [](double v) { return v / 100.0; },
+        "Largeur panoramique aleatoire des grains" };
 
-        // Layout rects cached for paint()
-        juce::Rectangle<int> fTopBarBounds;
-        juce::Rectangle<int> fWaveCardBounds;
-        juce::Rectangle<int> fEnvCardBounds;
-        juce::Rectangle<int> fSprayCardBounds;
-        juce::Rectangle<int> fAdsrCardBounds;
-        juce::Rectangle<int> fPitchCardBounds;
+    // Right edge vertical Volume fader
+    ReaperVolumeStrip fVolumeStrip;
 
-        // The dialogs of the context menu, kept until the next use since they are asynchronous
-        std::unique_ptr<juce::FileChooser> fPresetsChooser;
-        std::unique_ptr<juce::AlertWindow> fPresetNameDialog;
-        std::unique_ptr<juce::AlertWindow> fPresetReplaceDialog;
+    // Declared AFTER all widgets so listeners detach cleanly before widget destruction
+    FaustParamBinder fParamBinder;
 
-        void choosePresetsFile(bool create);
-        void askPresetName(const juce::File& file, bool create);
-        void addPreset(const juce::File& file, const juce::String& name, bool create);
-        void showPresetError(const juce::String& message);
+    uint64_t fKnownWaveformVersion = 0;
+
+    // Cached Option B GroupBox bounds for paint()
+    juce::Rectangle<int> fLeftGroupBounds;
+    int fLeftDividerY = 0;
+    juce::Rectangle<int> fMiddleOuterBounds;
+    juce::Rectangle<int> fAdsrGroupBounds;
+    juce::Rectangle<int> fPitchGroupBounds;
+
+    std::unique_ptr<juce::FileChooser> fPresetsChooser;
+    std::unique_ptr<juce::AlertWindow> fPresetNameDialog;
+    std::unique_ptr<juce::AlertWindow> fPresetReplaceDialog;
+
+    void choosePresetsFile(bool create);
+    void askPresetName(const juce::File& file, bool create);
+    void addPreset(const juce::File& file, const juce::String& name, bool create);
+    void showPresetError(const juce::String& message);
 #if defined(SOUNDFILE)
-        juce::TextButton fLoadSoundButton{ "Importer un sample..." };
-        juce::Label fSoundfileLabel;
-        std::unique_ptr<juce::FileChooser> fSoundfileChooser;
-        void chooseSoundfile();
+    juce::TextButton fLoadSoundButton{ "Import..." };
+    juce::Label fSoundfileLabel;
+    std::unique_ptr<juce::FileChooser> fSoundfileChooser;
+    void chooseSoundfile();
 #endif
 #endif
 };
@@ -117204,88 +117251,36 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
     p.fDSP->buildUserInterface(&fParamBinder);
 #endif
 
-    // Top bar labels
-    fTitleLabel.setText("Granulateur v3", juce::dontSendNotification);
-    fTitleLabel.setFont(ReaperTheme::makeFont(15.0f, true));
-    fTitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textPrimary);
-    addAndMakeVisible(fTitleLabel);
-
-    fSubtitleLabel.setText("Polyphonique 8 voix - MIDI & Granulaire", juce::dontSendNotification);
-    fSubtitleLabel.setFont(ReaperTheme::makeFont(11.5f));
-    fSubtitleLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
-    addAndMakeVisible(fSubtitleLabel);
-
 #if defined(SOUNDFILE)
-    fLoadSoundButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff3d4147));
-    fLoadSoundButton.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff595e66));
+    fLoadSoundButton.setColour(juce::TextButton::buttonColourId, ReaperTheme::bgButton);
+    fLoadSoundButton.setColour(juce::ComboBox::outlineColourId, ReaperTheme::borderGroup);
     fLoadSoundButton.setColour(juce::TextButton::textColourOffId, ReaperTheme::textPrimary);
+    fLoadSoundButton.setTooltip("Charger un fichier audio (WAV, AIFF, FLAC, OGG)");
     fLoadSoundButton.onClick = [this] { chooseSoundfile(); };
     addAndMakeVisible(fLoadSoundButton);
 
     fSoundfileLabel.setText(processor.getLoadedSoundfileName(), juce::dontSendNotification);
-    fSoundfileLabel.setJustificationType(juce::Justification::centred);
-    fSoundfileLabel.setFont(ReaperTheme::makeFont(12.0f, false, true));
-    fSoundfileLabel.setColour(juce::Label::backgroundColourId, juce::Colour(0xff202225));
-    fSoundfileLabel.setColour(juce::Label::outlineColourId, juce::Colour(0xff42464c));
-    fSoundfileLabel.setColour(juce::Label::textColourId, ReaperTheme::textLabel);
+    fSoundfileLabel.setJustificationType(juce::Justification::centredLeft);
+    fSoundfileLabel.setFont(ReaperTheme::makeFont(12.0f, false));
+    fSoundfileLabel.setBorderSize(juce::BorderSize<int>(1, 6, 1, 4));
+    fSoundfileLabel.setColour(juce::Label::backgroundColourId, ReaperTheme::bgInset);
+    fSoundfileLabel.setColour(juce::Label::outlineColourId, ReaperTheme::borderInset);
+    fSoundfileLabel.setColour(juce::Label::textColourId, ReaperTheme::textPrimary);
     addAndMakeVisible(fSoundfileLabel);
 #endif
 
-    auto styleButton = [](juce::TextButton& btn, juce::Colour bg, juce::Colour border, juce::Colour txt) {
-        btn.setColour(juce::TextButton::buttonColourId, bg);
-        btn.setColour(juce::TextButton::buttonOnColourId, bg);
-        btn.setColour(juce::ComboBox::outlineColourId, border);
-        btn.setColour(juce::TextButton::textColourOffId, txt);
-        btn.setColour(juce::TextButton::textColourOnId, txt);
-    };
+    fMidiToggle.setTooltip("Active ou desactive la transposition selon les notes MIDI");
+    fOneShotToggle.setTooltip("Bascule entre lecture en boucle (Loop) et enveloppe 1-Shot");
+    fReverseToggle.setTooltip("Inverse le sens de lecture des grains");
+    addAndMakeVisible(fMidiToggle);
+    addAndMakeVisible(fOneShotToggle);
+    addAndMakeVisible(fReverseToggle);
 
-    styleButton(fMidiTransposeButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-    fMidiTransposeButton.setTooltip("Active ou desactive la transposition selon la hauteur des notes MIDI");
-    addAndMakeVisible(fMidiTransposeButton);
-    fParamBinder.bindToggleButton("Midi notes transposition on/off", fMidiTransposeButton, [this, styleButton](bool on) {
-        fMidiTransposeButton.setButtonText(on ? "Midi pitch: on" : "Midi pitch: off");
-        if (on) {
-            styleButton(fMidiTransposeButton, juce::Colour(0xff2e465c), ReaperTheme::accentBlue, ReaperTheme::textPrimary);
-        } else {
-            styleButton(fMidiTransposeButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textMuted);
-        }
-        fMidiTransposeButton.repaint();
-    });
-
-    styleButton(fLoopButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-    addAndMakeVisible(fLoopButton);
-    fParamBinder.bindToggleButton("loop/one-shot", fLoopButton, [this, styleButton](bool oneShot) {
-        fLoopButton.setButtonText(oneShot ? "1-SHOT" : "LOOP");
-        if (oneShot) {
-            styleButton(fLoopButton, juce::Colour(0xff5a4b32), ReaperTheme::accentAmber, ReaperTheme::textPrimary);
-        } else {
-            styleButton(fLoopButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-        }
-        fLoopButton.repaint();
+    fParamBinder.bindToggleButton("Midi notes transposition on/off", fMidiToggle);
+    fParamBinder.bindToggleButton("loop/one-shot", fOneShotToggle, [this](bool) {
         updateWindowHeaderReadout();
     });
-
-    styleButton(fReverseButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-    addAndMakeVisible(fReverseButton);
-    fParamBinder.bindToggleButton("Reverse mode", fReverseButton, [this, styleButton](bool rev) {
-        if (rev) {
-            styleButton(fReverseButton, ReaperTheme::accentRed, juce::Colour(0xffa85b5b), juce::Colour(0xfff5ebeb));
-        } else {
-            styleButton(fReverseButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
-        }
-        fReverseButton.repaint();
-    });
-
-    // Center waveform section
-    fWaveSectionLabel.setText("SAMPLE & FENETRE DE LECTURE", juce::dontSendNotification);
-    fWaveSectionLabel.setFont(ReaperTheme::makeFont(11.5f, true));
-    fWaveSectionLabel.setColour(juce::Label::textColourId, ReaperTheme::textMuted);
-    addAndMakeVisible(fWaveSectionLabel);
-
-    fWaveRangeLabel.setJustificationType(juce::Justification::centredRight);
-    fWaveRangeLabel.setFont(ReaperTheme::makeFont(11.5f, false, true));
-    fWaveRangeLabel.setColour(juce::Label::textColourId, ReaperTheme::accentTealHi);
-    addAndMakeVisible(fWaveRangeLabel);
+    fParamBinder.bindToggleButton("Reverse mode", fReverseToggle);
 
     addAndMakeVisible(fWaveformDisplay);
     fWaveformDisplay.onStartChanged = [this](double v) {
@@ -117295,84 +117290,67 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
         fEndSlider.getSlider().setValue(v, juce::sendNotificationSync);
     };
     fWaveformDisplay.onFadeInChanged = [this](double v) {
-        fFadeInKnob.getSlider().setValue(v, juce::sendNotificationSync);
+        fFadeInSlider.getSlider().setValue(v, juce::sendNotificationSync);
     };
     fWaveformDisplay.onFadeOutChanged = [this](double v) {
-        fFadeOutKnob.getSlider().setValue(v, juce::sendNotificationSync);
+        fFadeOutSlider.getSlider().setValue(v, juce::sendNotificationSync);
     };
 
-    auto syncVisuals = [this] { updateWindowHeaderReadout(); };
-
+    // Left Column: Sample & Playback + Grains & Spray
     addAndMakeVisible(fStartSlider);
     addAndMakeVisible(fEndSlider);
+    addAndMakeVisible(fFadeInSlider);
+    addAndMakeVisible(fFadeOutSlider);
     addAndMakeVisible(fSpeedSlider);
-    fParamBinder.bindSlider("Start point sample", fStartSlider.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("End point sample", fEndSlider.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("vitesse lecture %", fSpeedSlider.getSlider());
+    addAndMakeVisible(fGrainSizeSlider);
+    addAndMakeVisible(fGrainAttackSlider);
+    addAndMakeVisible(fGrainReleaseSlider);
+    addAndMakeVisible(fRandGrainSizeSlider);
+    addAndMakeVisible(fTrigFreqSlider);
+    addAndMakeVisible(fSprayRateSlider);
 
-    // Card 1: Grain Envelope
-    fEnvCardTitle.setText("1. ENVELOPPE GRAIN", juce::dontSendNotification);
-    fEnvCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
-    fEnvCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentAmber);
-    addAndMakeVisible(fEnvCardTitle);
-    addAndMakeVisible(fEnvelopePreview);
-    addAndMakeVisible(fGrainSizeKnob);
-    addAndMakeVisible(fGrainAttackKnob);
-    addAndMakeVisible(fGrainReleaseKnob);
-    addAndMakeVisible(fRandGrainSizeKnob);
-    fParamBinder.bindSlider("taille grain", fGrainSizeKnob.getSlider());
-    fParamBinder.bindSlider("grain attaque %", fGrainAttackKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("grain release %", fGrainReleaseKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Depth random grain size", fRandGrainSizeKnob.getSlider());
+    fParamBinder.bindSlider("Start point sample", fStartSlider.getSlider(), [this] { fStartSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("End point sample", fEndSlider.getSlider(), [this] { fEndSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Temps fade in", fFadeInSlider.getSlider(), [this] { fFadeInSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Temps fade out", fFadeOutSlider.getSlider(), [this] { fFadeOutSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("vitesse lecture %", fSpeedSlider.getSlider(), [this] { fSpeedSlider.updateReadout(); });
+    fParamBinder.bindSlider("taille grain", fGrainSizeSlider.getSlider(), [this] { fGrainSizeSlider.updateReadout(); });
+    fParamBinder.bindSlider("grain attaque %", fGrainAttackSlider.getSlider(), [this] { fGrainAttackSlider.updateReadout(); });
+    fParamBinder.bindSlider("grain release %", fGrainReleaseSlider.getSlider(), [this] { fGrainReleaseSlider.updateReadout(); });
+    fParamBinder.bindSlider("Depth random grain size", fRandGrainSizeSlider.getSlider(), [this] { fRandGrainSizeSlider.updateReadout(); });
+    fParamBinder.bindSlider("frequence_trigger_grain", fTrigFreqSlider.getSlider(), [this] { fTrigFreqSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Depth spray rate", fSprayRateSlider.getSlider(), [this] { fSprayRateSlider.updateReadout(); });
 
-    // Card 2: Density & Spray
-    fSprayCardTitle.setText("2. DENSITE & SPRAY", juce::dontSendNotification);
-    fSprayCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
-    fSprayCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentTealHi);
-    addAndMakeVisible(fSprayCardTitle);
-    addAndMakeVisible(fTrigFreqKnob);
-    addAndMakeVisible(fSprayRateKnob);
-    addAndMakeVisible(fJitterPosKnob);
-    addAndMakeVisible(fPitchJitterKnob);
-    fParamBinder.bindSlider("frequence_trigger_grain", fTrigFreqKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Depth spray rate", fSprayRateKnob.getSlider());
-    fParamBinder.bindSlider("Depth jitter position", fJitterPosKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Depth pitch jitter", fPitchJitterKnob.getSlider());
+    // Middle Column Top: ADSR (1-Shot)
+    fAdsrStatusLabel.setJustificationType(juce::Justification::centredRight);
+    fAdsrStatusLabel.setFont(ReaperTheme::makeFont(10.5f, false));
+    addAndMakeVisible(fAdsrStatusLabel);
+    addAndMakeVisible(fOneshootAttackSlider);
+    addAndMakeVisible(fOneshootDecaySlider);
+    addAndMakeVisible(fOneshootSustainSlider);
+    addAndMakeVisible(fOneshootReleaseSlider);
+    fParamBinder.bindSlider("Attaque (One-shot)", fOneshootAttackSlider.getSlider(), [this] { fOneshootAttackSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Decay (One-shot)", fOneshootDecaySlider.getSlider(), [this] { fOneshootDecaySlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Sustain(One-shot)", fOneshootSustainSlider.getSlider(), [this] { fOneshootSustainSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Release (One-shot)", fOneshootReleaseSlider.getSlider(), [this] { fOneshootReleaseSlider.updateReadout(); updateWindowHeaderReadout(); });
 
-    // Card 3: One-shot ADSR Envelope & Fades
-    fAdsrCardTitle.setText("3. ADSR ONE-SHOT", juce::dontSendNotification);
-    fAdsrCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
-    fAdsrCardTitle.setColour(juce::Label::textColourId, ReaperTheme::accentBlue);
-    addAndMakeVisible(fAdsrCardTitle);
-    addAndMakeVisible(fAdsrPreview);
-    addAndMakeVisible(fOneshootAttackKnob);
-    addAndMakeVisible(fOneshootDecayKnob);
-    addAndMakeVisible(fOneshootSustainKnob);
-    addAndMakeVisible(fOneshootReleaseKnob);
-    addAndMakeVisible(fFadeInKnob);
-    addAndMakeVisible(fFadeOutKnob);
-    fParamBinder.bindSlider("Attaque (One-shot)", fOneshootAttackKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Decay (One-shot)", fOneshootDecayKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Sustain(One-shot)", fOneshootSustainKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Release (One-shot)", fOneshootReleaseKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Temps fade in", fFadeInKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Temps fade out", fFadeOutKnob.getSlider(), syncVisuals);
+    // Middle Column Bottom: Jitter & Pitch
+    addAndMakeVisible(fJitterPosSlider);
+    addAndMakeVisible(fPitchJitterSlider);
+    addAndMakeVisible(fRandVolSlider);
+    addAndMakeVisible(fPitchSemiSlider);
+    addAndMakeVisible(fPitchCentSlider);
+    addAndMakeVisible(fStereoSlider);
+    fParamBinder.bindSlider("Depth jitter position", fJitterPosSlider.getSlider(), [this] { fJitterPosSlider.updateReadout(); updateWindowHeaderReadout(); });
+    fParamBinder.bindSlider("Depth pitch jitter", fPitchJitterSlider.getSlider(), [this] { fPitchJitterSlider.updateReadout(); });
+    fParamBinder.bindSlider("Depth random volume", fRandVolSlider.getSlider(), [this] { fRandVolSlider.updateReadout(); });
+    fParamBinder.bindSlider("pitch_semitone", fPitchSemiSlider.getSlider(), [this] { fPitchSemiSlider.updateReadout(); });
+    fParamBinder.bindSlider("pitch_cent", fPitchCentSlider.getSlider(), [this] { fPitchCentSlider.updateReadout(); });
+    fParamBinder.bindSlider("grain_stereo", fStereoSlider.getSlider(), [this] { fStereoSlider.updateReadout(); updateWindowHeaderReadout(); });
 
-    // Card 4: Pitch, Stereo & Volume
-    fPitchCardTitle.setText("4. PITCH & SORTIE", juce::dontSendNotification);
-    fPitchCardTitle.setFont(ReaperTheme::makeFont(11.0f, true));
-    fPitchCardTitle.setColour(juce::Label::textColourId, juce::Colour(0xff6bb29d));
-    addAndMakeVisible(fPitchCardTitle);
-    addAndMakeVisible(fPitchSemiKnob);
-    addAndMakeVisible(fPitchCentKnob);
-    addAndMakeVisible(fStereoKnob);
-    addAndMakeVisible(fRandVolKnob);
-    addAndMakeVisible(fVolumeKnob);
-    fParamBinder.bindSlider("pitch_semitone", fPitchSemiKnob.getSlider());
-    fParamBinder.bindSlider("pitch_cent", fPitchCentKnob.getSlider());
-    fParamBinder.bindSlider("grain_stereo", fStereoKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Depth random volume", fRandVolKnob.getSlider());
-    fParamBinder.bindSlider("volume", fVolumeKnob.getSlider());
+    // Right Volume fader strip
+    addAndMakeVisible(fVolumeStrip);
+    fParamBinder.bindSlider("volume", fVolumeStrip.getSlider(), [this] { fVolumeStrip.updateReadout(); });
 
 #if defined(SOUNDFILE)
     std::vector<FaustPlugInAudioProcessor::WaveformPeak> peaks;
@@ -117383,8 +117361,8 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
 
     addMouseListener(this, true);
     setResizable(true, true);
-    setResizeLimits(940, 520, 1520, 880);
-    setSize(1120, 610);
+    setResizeLimits(640, 485, 1200, 840);
+    setSize(700, 530);
     startTimerHz(25);
 }
 
@@ -117399,51 +117377,44 @@ void FaustPlugInAudioProcessorEditor::updateWindowHeaderReadout()
 {
     const float startVal = static_cast<float>(fStartSlider.getSlider().getValue());
     const float endVal = static_cast<float>(fEndSlider.getSlider().getValue());
-    const float attackVal = static_cast<float>(fGrainAttackKnob.getSlider().getValue());
-    const float releaseVal = static_cast<float>(fGrainReleaseKnob.getSlider().getValue());
-    const float jitterVal = static_cast<float>(fJitterPosKnob.getSlider().getValue());
-    const float trigVal = static_cast<float>(fTrigFreqKnob.getSlider().getValue());
-    const float stereoVal = static_cast<float>(fStereoKnob.getSlider().getValue());
+    const float fadeInVal = static_cast<float>(fFadeInSlider.getSlider().getValue());
+    const float fadeOutVal = static_cast<float>(fFadeOutSlider.getSlider().getValue());
+    const float jitterVal = static_cast<float>(fJitterPosSlider.getSlider().getValue());
+    const float trigVal = static_cast<float>(fTrigFreqSlider.getSlider().getValue());
+    const float stereoVal = static_cast<float>(fStereoSlider.getSlider().getValue());
 
-    const float adsrA = static_cast<float>(fOneshootAttackKnob.getSlider().getValue());
-    const float adsrD = static_cast<float>(fOneshootDecayKnob.getSlider().getValue());
-    const float adsrS = static_cast<float>(fOneshootSustainKnob.getSlider().getValue());
-    const float adsrR = static_cast<float>(fOneshootReleaseKnob.getSlider().getValue());
+    const bool isOneShot = fOneShotToggle.getToggleState();
+    const float adsrA = static_cast<float>(fOneshootAttackSlider.getSlider().getValue());
+    const float adsrD = static_cast<float>(fOneshootDecaySlider.getSlider().getValue());
+    const float adsrS = static_cast<float>(fOneshootSustainSlider.getSlider().getValue());
+    const float adsrR = static_cast<float>(fOneshootReleaseSlider.getSlider().getValue());
 
-    fWaveRangeLabel.setText(
-        "Start " + juce::String(juce::roundToInt(startVal * 100.0f)) + "%  ->  End "
-        + juce::String(juce::roundToInt(endVal * 100.0f)) + "%",
-        juce::dontSendNotification);
 
     fWaveformDisplay.setGranularParams(startVal, endVal, jitterVal, trigVal, stereoVal);
-    fWaveformDisplay.setFadeAndAdsrParams(
-        static_cast<float>(fFadeInKnob.getSlider().getValue()),
-        static_cast<float>(fFadeOutKnob.getSlider().getValue()),
-        fLoopButton.getToggleState(),
-        static_cast<float>(fOneshootAttackKnob.getSlider().getValue()),
-        static_cast<float>(fOneshootDecayKnob.getSlider().getValue()),
-        static_cast<float>(fOneshootSustainKnob.getSlider().getValue()),
-        static_cast<float>(fOneshootReleaseKnob.getSlider().getValue()));
-    fEnvelopePreview.setAttackRelease(attackVal, releaseVal);
-    fAdsrPreview.setAdsr(adsrA, adsrD, adsrS, adsrR);
+    fWaveformDisplay.setFadeAndAdsrParams(fadeInVal, fadeOutVal, isOneShot, adsrA, adsrD, adsrS, adsrR);
 
     fStartSlider.updateReadout();
     fEndSlider.updateReadout();
+    fFadeInSlider.updateReadout();
+    fFadeOutSlider.updateReadout();
     fSpeedSlider.updateReadout();
-    fGrainSizeKnob.updateReadout();
-    fGrainAttackKnob.updateReadout();
-    fGrainReleaseKnob.updateReadout();
-    fTrigFreqKnob.updateReadout();
-    fSprayRateKnob.updateReadout();
-    fJitterPosKnob.updateReadout();
-    fOneshootAttackKnob.updateReadout();
-    fOneshootDecayKnob.updateReadout();
-    fOneshootSustainKnob.updateReadout();
-    fOneshootReleaseKnob.updateReadout();
-    fPitchSemiKnob.updateReadout();
-    fPitchCentKnob.updateReadout();
-    fStereoKnob.updateReadout();
-    fVolumeKnob.updateReadout();
+    fGrainSizeSlider.updateReadout();
+    fGrainAttackSlider.updateReadout();
+    fGrainReleaseSlider.updateReadout();
+    fRandGrainSizeSlider.updateReadout();
+    fTrigFreqSlider.updateReadout();
+    fSprayRateSlider.updateReadout();
+    fOneshootAttackSlider.updateReadout();
+    fOneshootDecaySlider.updateReadout();
+    fOneshootSustainSlider.updateReadout();
+    fOneshootReleaseSlider.updateReadout();
+    fJitterPosSlider.updateReadout();
+    fPitchJitterSlider.updateReadout();
+    fRandVolSlider.updateReadout();
+    fPitchSemiSlider.updateReadout();
+    fPitchCentSlider.updateReadout();
+    fStereoSlider.updateReadout();
+    fVolumeStrip.updateReadout();
 }
 
 void FaustPlugInAudioProcessorEditor::timerCallback()
@@ -117467,7 +117438,6 @@ void FaustPlugInAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
     juce::PopupMenu menu;
     menu.addItem(1, "Copy settings as a faust2juce -presets entry");
     menu.addSeparator();
-    // The file used last, to add a series of presets without choosing it again
     const juce::File file = processor.fPresetsFile;
     if (file != juce::File()) {
         menu.addItem(2, "Add settings to " + file.getFileName() + "...");
@@ -117487,8 +117457,6 @@ void FaustPlugInAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
     });
 }
 
-// Choose the presets file: a new one (create), whose previous content will be replaced,
-// or an existing one, to which the preset will be added
 void FaustPlugInAudioProcessorEditor::choosePresetsFile(bool create)
 {
     juce::File folder = (processor.fPresetsFile != juce::File())
@@ -117509,8 +117477,6 @@ void FaustPlugInAudioProcessorEditor::choosePresetsFile(bool create)
     });
 }
 
-// Ask the name of the preset, "Preset <n>" by default, n following the presets of the file,
-// and confirm before replacing a preset of the same name
 void FaustPlugInAudioProcessorEditor::askPresetName(const juce::File& file, bool create)
 {
     juce::var presets = juce::var(new juce::DynamicObject());
@@ -117530,7 +117496,6 @@ void FaustPlugInAudioProcessorEditor::askPresetName(const juce::File& file, bool
     juce::Component::SafePointer<FaustPlugInAudioProcessorEditor> editor(this);
     fPresetNameDialog->enterModalState(true, juce::ModalCallbackFunction::create([editor, file, create, presets](int result) {
         if (editor == nullptr) return;
-        // The dialog is kept until the next use: it is still running this callback
         editor->fPresetNameDialog->setVisible(false);
         if (result != 1) return;
         juce::String name = editor->fPresetNameDialog->getTextEditorContents("name").trim();
@@ -117553,8 +117518,6 @@ void FaustPlugInAudioProcessorEditor::askPresetName(const juce::File& file, bool
     }));
 }
 
-// Write the current settings as the preset name of file, emptied first if it is a new file,
-// which then becomes the file of the "Add settings to <file>" menu item
 void FaustPlugInAudioProcessorEditor::addPreset(const juce::File& file, const juce::String& name, bool create)
 {
     if (create && !file.replaceWithText("")) {
@@ -117620,125 +117583,128 @@ void FaustPlugInAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll(ReaperTheme::bgWindow);
 
-    // Top toolbar
-    g.setColour(ReaperTheme::bgToolbar);
-    g.fillRect(fTopBarBounds);
-    g.setColour(ReaperTheme::dialTrack);
-    g.drawHorizontalLine(fTopBarBounds.getBottom() - 1, 0.0f, static_cast<float>(getWidth()));
-
-    auto drawCard = [&g](const juce::Rectangle<int>& r, int headerSepY) {
+    auto drawReaperGroup = [&g](const juce::Rectangle<int>& r, const juce::String& title) {
         auto rf = r.toFloat();
-        g.setColour(ReaperTheme::bgPanel);
-        g.fillRoundedRectangle(rf, 4.0f);
-        g.setColour(ReaperTheme::borderSubtle);
-        g.drawRoundedRectangle(rf, 4.0f, 1.0f);
-        if (headerSepY > 0) {
-            g.setColour(ReaperTheme::borderSep);
-            g.drawHorizontalLine(headerSepY, rf.getX() + 10.0f, rf.getRight() - 10.0f);
-        }
+        auto box = rf.withTop(rf.getY() + 7.0f);
+
+        g.setColour(ReaperTheme::borderGroup);
+        g.drawRoundedRectangle(box, 2.0f, 1.0f);
+
+        const auto font = ReaperTheme::makeFont(12.0f, false);
+        g.setFont(font);
+        const float textW = std::ceil(juce::GlyphArrangement::getStringWidth(font, title)) + 10.0f;
+        const juce::Rectangle<float> labelRect(box.getX() + 10.0f, rf.getY(), textW, 14.0f);
+        g.setColour(ReaperTheme::bgWindow);
+        g.fillRect(labelRect);
+        g.setColour(ReaperTheme::textPrimary);
+        g.drawText(title, labelRect, juce::Justification::centred);
     };
 
-    drawCard(fWaveCardBounds, -1);
-    drawCard(fEnvCardBounds, fEnvCardBounds.getY() + 34);
-    drawCard(fSprayCardBounds, fSprayCardBounds.getY() + 34);
-    drawCard(fAdsrCardBounds, fAdsrCardBounds.getY() + 34);
-    drawCard(fPitchCardBounds, fPitchCardBounds.getY() + 34);
+    drawReaperGroup(fLeftGroupBounds, "Sample & Grains");
+    if (fLeftDividerY > 0) {
+        g.setColour(ReaperTheme::dividerLine);
+        g.drawHorizontalLine(fLeftDividerY,
+                             static_cast<float>(fLeftGroupBounds.getX() + 12),
+                             static_cast<float>(fLeftGroupBounds.getRight() - 12));
+    }
+    drawReaperGroup(fMiddleOuterBounds, "ADSR & Pitch");
+    drawReaperGroup(fAdsrGroupBounds, "ADSR (1-Shot)");
+    drawReaperGroup(fPitchGroupBounds, "Pitch & Jitter");
 }
 
 void FaustPlugInAudioProcessorEditor::resized()
 {
-    auto area = getLocalBounds();
-    fTopBarBounds = area.removeFromTop(56);
-    auto topInner = fTopBarBounds.reduced(14, 10);
+    auto area = getLocalBounds().reduced(12, 10);
 
-    auto titleArea = topInner.removeFromLeft(245);
-    fTitleLabel.setBounds(titleArea.removeFromTop(20));
-    fSubtitleLabel.setBounds(titleArea);
-
-    auto rightTransport = topInner.removeFromRight(260);
-    fMidiTransposeButton.setBounds(rightTransport.removeFromLeft(90));
-    rightTransport.removeFromLeft(6);
-    fLoopButton.setBounds(rightTransport.removeFromLeft(78));
-    rightTransport.removeFromLeft(6);
-    fReverseButton.setBounds(rightTransport);
-
+    // Top bar: [Import...] [filename]     [x] Midi pitch  [ ] 1-Shot  [ ] Reverse
+    auto topBar = area.removeFromTop(26);
 #if defined(SOUNDFILE)
-    topInner.removeFromRight(12);
-    auto sampleInfoArea = topInner.removeFromRight(juce::jmin(340, topInner.getWidth()));
-    auto loadBtnArea = sampleInfoArea.removeFromLeft(156);
-    fLoadSoundButton.setBounds(loadBtnArea.reduced(0, 2));
-    sampleInfoArea.removeFromLeft(8);
-    fSoundfileLabel.setBounds(sampleInfoArea.reduced(0, 2));
+    fLoadSoundButton.setBounds(topBar.removeFromLeft(88));
+    topBar.removeFromLeft(8);
+#endif
+    fReverseToggle.setBounds(topBar.removeFromRight(78));
+    topBar.removeFromRight(8);
+    fOneShotToggle.setBounds(topBar.removeFromRight(72));
+    topBar.removeFromRight(8);
+    fMidiToggle.setBounds(topBar.removeFromRight(90));
+    topBar.removeFromRight(12);
+#if defined(SOUNDFILE)
+    fSoundfileLabel.setBounds(topBar);
 #endif
 
-    auto content = area.reduced(14, 12);
-    const int bottomH = juce::jlimit(190, 235, content.getHeight() * 42 / 100);
-    auto bottomRow = content.removeFromBottom(bottomH);
-    content.removeFromBottom(12);
-    fWaveCardBounds = content;
+    area.removeFromTop(10);
 
-    // Waveform card internals
-    auto waveInner = fWaveCardBounds.reduced(14, 10);
-    auto waveHeader = waveInner.removeFromTop(20);
-    fWaveRangeLabel.setBounds(waveHeader.removeFromRight(180));
-    fWaveSectionLabel.setBounds(waveHeader);
-    waveInner.removeFromTop(6);
+    // Full-width waveform
+    const int waveH = juce::jlimit(125, 210, area.getHeight() * 32 / 100);
+    fWaveformDisplay.setBounds(area.removeFromTop(waveH));
+    area.removeFromTop(10);
 
-    auto sliderRow = waveInner.removeFromBottom(44);
-    waveInner.removeFromBottom(10);
-    fWaveformDisplay.setBounds(waveInner);
+    // Right Volume vertical fader
+    fVolumeStrip.setBounds(area.removeFromRight(64));
+    area.removeFromRight(10);
 
-    const int gap = 18;
-    const int sW = (sliderRow.getWidth() - gap * 2) / 3;
-    fStartSlider.setBounds(sliderRow.removeFromLeft(sW));
-    sliderRow.removeFromLeft(gap);
-    fEndSlider.setBounds(sliderRow.removeFromLeft(sW));
-    sliderRow.removeFromLeft(gap);
-    fSpeedSlider.setBounds(sliderRow);
+    // Exact Option B 2-column bottom layout
+    const int colGap = 10;
+    const int colW = (area.getWidth() - colGap) / 2;
+    fLeftGroupBounds = area.removeFromLeft(colW);
+    area.removeFromLeft(colGap);
+    auto rightCol = area;
 
-    // Bottom 4 balanced cards weighted 4 : 4 : 6 : 5 so every knob has matching width
-    const int cardGap = 10;
-    const int totalCardsW = bottomRow.getWidth() - cardGap * 3;
-    const int w4 = (totalCardsW * 4) / 19;
-    const int w6 = (totalCardsW * 6) / 19;
-
-    fEnvCardBounds = bottomRow.removeFromLeft(w4);
-    bottomRow.removeFromLeft(cardGap);
-    fSprayCardBounds = bottomRow.removeFromLeft(w4);
-    bottomRow.removeFromLeft(cardGap);
-    fAdsrCardBounds = bottomRow.removeFromLeft(w6);
-    bottomRow.removeFromLeft(cardGap);
-    fPitchCardBounds = bottomRow;
-
-    auto layoutKnobCard = [](const juce::Rectangle<int>& card, juce::Label& titleLabel,
-                             juce::Component* headerRight,
-                             std::initializer_list<RotaryKnobControl*> knobs)
+    // Left GroupBox: 5 Sample rows + divider + 6 Grain/Spray rows
     {
-        auto inner = card.reduced(10, 8);
-        auto head = inner.removeFromTop(24);
-        if (headerRight != nullptr) {
-            headerRight->setBounds(head.removeFromRight(76));
-        }
-        titleLabel.setBounds(head);
+        auto inner = fLeftGroupBounds.reduced(10, 10);
         inner.removeFromTop(10);
-        const int n = static_cast<int>(knobs.size());
-        const int kw = inner.getWidth() / n;
-        int idx = 0;
-        for (auto* k : knobs) {
-            auto slot = (idx == n - 1) ? inner : inner.removeFromLeft(kw);
-            k->setBounds(slot.reduced(1, 6));
-            idx++;
-        }
-    };
+        const int dividerH = 8;
+        const int rowH = juce::jlimit(20, 27, (inner.getHeight() - dividerH) / 11);
 
-    layoutKnobCard(fEnvCardBounds, fEnvCardTitle, &fEnvelopePreview,
-                   { &fGrainSizeKnob, &fGrainAttackKnob, &fGrainReleaseKnob, &fRandGrainSizeKnob });
-    layoutKnobCard(fSprayCardBounds, fSprayCardTitle, nullptr,
-                   { &fTrigFreqKnob, &fSprayRateKnob, &fJitterPosKnob, &fPitchJitterKnob });
-    layoutKnobCard(fAdsrCardBounds, fAdsrCardTitle, &fAdsrPreview,
-                   { &fOneshootAttackKnob, &fOneshootDecayKnob, &fOneshootSustainKnob, &fOneshootReleaseKnob, &fFadeInKnob, &fFadeOutKnob });
-    layoutKnobCard(fPitchCardBounds, fPitchCardTitle, nullptr,
-                   { &fPitchSemiKnob, &fPitchCentKnob, &fStereoKnob, &fRandVolKnob, &fVolumeKnob });
+        fStartSlider.setBounds(inner.removeFromTop(rowH));
+        fEndSlider.setBounds(inner.removeFromTop(rowH));
+        fFadeInSlider.setBounds(inner.removeFromTop(rowH));
+        fFadeOutSlider.setBounds(inner.removeFromTop(rowH));
+        fSpeedSlider.setBounds(inner.removeFromTop(rowH));
+
+        auto divSlot = inner.removeFromTop(dividerH);
+        fLeftDividerY = divSlot.getCentreY();
+
+        fGrainSizeSlider.setBounds(inner.removeFromTop(rowH));
+        fGrainAttackSlider.setBounds(inner.removeFromTop(rowH));
+        fGrainReleaseSlider.setBounds(inner.removeFromTop(rowH));
+        fRandGrainSizeSlider.setBounds(inner.removeFromTop(rowH));
+        fTrigFreqSlider.setBounds(inner.removeFromTop(rowH));
+        fSprayRateSlider.setBounds(inner.removeFromTop(rowH));
+    }
+
+    // Middle Column: Outer "ADSR & Pitch" GroupBox with inner "ADSR (1-Shot)" + "Pitch & Jitter"
+    fMiddleOuterBounds = rightCol;
+    auto midInner = fMiddleOuterBounds.reduced(10, 10);
+    midInner.removeFromTop(10);
+    const int adsrH = (midInner.getHeight() * 42) / 100;
+    fAdsrGroupBounds = midInner.removeFromTop(adsrH);
+    midInner.removeFromTop(8);
+    fPitchGroupBounds = midInner;
+
+    {
+        auto inner = fAdsrGroupBounds.reduced(8, 8);
+        fAdsrStatusLabel.setBounds(inner.getRight() - 74, fAdsrGroupBounds.getY() + 1, 70, 14);
+        inner.removeFromTop(10);
+        const int rowH = juce::jlimit(19, 26, inner.getHeight() / 4);
+        fOneshootAttackSlider.setBounds(inner.removeFromTop(rowH));
+        fOneshootDecaySlider.setBounds(inner.removeFromTop(rowH));
+        fOneshootSustainSlider.setBounds(inner.removeFromTop(rowH));
+        fOneshootReleaseSlider.setBounds(inner.removeFromTop(rowH));
+    }
+
+    {
+        auto inner = fPitchGroupBounds.reduced(8, 8);
+        inner.removeFromTop(10);
+        const int rowH = juce::jlimit(19, 25, inner.getHeight() / 6);
+        fJitterPosSlider.setBounds(inner.removeFromTop(rowH));
+        fPitchJitterSlider.setBounds(inner.removeFromTop(rowH));
+        fRandVolSlider.setBounds(inner.removeFromTop(rowH));
+        fPitchSemiSlider.setBounds(inner.removeFromTop(rowH));
+        fPitchCentSlider.setBounds(inner.removeFromTop(rowH));
+        fStereoSlider.setBounds(inner.removeFromTop(rowH));
+    }
 }
 
 #endif
