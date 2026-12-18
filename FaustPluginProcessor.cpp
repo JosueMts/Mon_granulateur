@@ -116006,6 +116006,8 @@ public:
 
     std::function<void(double)> onStartChanged;
     std::function<void(double)> onEndChanged;
+    std::function<void(double)> onFadeInChanged;
+    std::function<void(double)> onFadeOutChanged;
 
     void setPeaks(std::vector<FaustPlugInAudioProcessor::WaveformPeak> peaks)
     {
@@ -116020,6 +116022,19 @@ public:
         fJitterSamples = juce::jmax(0.0f, jitterSamples);
         fTrigFreqHz = juce::jlimit(0.5f, 100.0f, trigFreqHz);
         fStereo = juce::jlimit(0.0f, 1.0f, stereo);
+    }
+
+    void setFadeAndAdsrParams(float fadeInSec, float fadeOutSec, bool isOneShot,
+                              float adsrA, float adsrD, float adsrS, float adsrR)
+    {
+        fFadeInSec = juce::jlimit(0.01f, 0.5f, fadeInSec);
+        fFadeOutSec = juce::jlimit(0.01f, 0.5f, fadeOutSec);
+        fIsOneShot = isOneShot;
+        fAdsrA = juce::jlimit(0.0f, 0.49f, adsrA);
+        fAdsrD = juce::jlimit(0.0f, 0.49f, adsrD);
+        fAdsrS = juce::jlimit(0.0f, 1.0f, adsrS);
+        fAdsrR = juce::jlimit(0.0f, 1.0f, adsrR);
+        repaint();
     }
 
     void advanceAnimation()
@@ -116110,6 +116125,64 @@ public:
         // Start / End crisp vertical markers & tags
         drawMarker(g, b, sx, "START", true);
         drawMarker(g, b, ex, "END", false);
+
+        // Fade In / Fade Out curves & draggable handles
+        const float spanPx = juce::jmax(2.0f, ex - sx);
+        const float fadeTopY = b.getY() + 26.0f;
+        const float fadeBotY = b.getBottom() - 2.0f;
+        const float fiX = sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f);
+        const float foX = ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f);
+
+        juce::Path fiPath;
+        fiPath.startNewSubPath(sx, fadeBotY);
+        fiPath.lineTo(fiX, fadeTopY);
+        fiPath.lineTo(sx, fadeTopY);
+        fiPath.closeSubPath();
+        g.setColour(juce::Colours::black.withAlpha(0.32f));
+        g.fillPath(fiPath);
+        g.setColour(ReaperTheme::accentAmber.withAlpha(0.85f));
+        g.drawLine(sx, fadeBotY, fiX, fadeTopY, 1.5f);
+        g.fillEllipse(fiX - 4.5f, fadeTopY - 4.5f, 9.0f, 9.0f);
+
+        juce::Path foPath;
+        foPath.startNewSubPath(ex, fadeBotY);
+        foPath.lineTo(foX, fadeTopY);
+        foPath.lineTo(ex, fadeTopY);
+        foPath.closeSubPath();
+        g.setColour(juce::Colours::black.withAlpha(0.32f));
+        g.fillPath(foPath);
+        g.setColour(ReaperTheme::accentAmber.withAlpha(0.85f));
+        g.drawLine(foX, fadeTopY, ex, fadeBotY, 1.5f);
+        g.fillEllipse(foX - 4.5f, fadeTopY - 4.5f, 9.0f, 9.0f);
+
+        // One-shot ADSR envelope visualization (lines + points)
+        if (fIsOneShot) {
+            const float envTop = b.getY() + 26.0f;
+            const float envBot = b.getBottom() - 8.0f;
+            const float ax = sx + spanPx * (0.04f + (fAdsrA / 0.49f) * 0.30f);
+            const float dx = ax + spanPx * (0.04f + (fAdsrD / 0.49f) * 0.24f);
+            const float sy = envBot - fAdsrS * (envBot - envTop);
+            const float rx = juce::jmax(dx, ex - spanPx * (0.04f + fAdsrR * 0.30f));
+
+            const juce::Point<float> pts[5] = {
+                { sx, envBot },
+                { ax, envTop },
+                { dx, sy },
+                { rx, sy },
+                { ex, envBot }
+            };
+
+            g.setColour(ReaperTheme::accentBlue.withAlpha(0.9f));
+            for (int i = 0; i < 4; ++i) {
+                g.drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, 1.8f);
+            }
+            for (int i = 0; i < 5; ++i) {
+                g.setColour(ReaperTheme::bgInset);
+                g.fillEllipse(pts[i].x - 4.0f, pts[i].y - 4.0f, 8.0f, 8.0f);
+                g.setColour(ReaperTheme::accentBlue);
+                g.fillEllipse(pts[i].x - 3.0f, pts[i].y - 3.0f, 6.0f, 6.0f);
+            }
+        }
     }
 
     void mouseMove(const juce::MouseEvent& e) override
@@ -116117,8 +116190,15 @@ public:
         const float w = juce::jmax(1.0f, static_cast<float>(getWidth()));
         const float sx = juce::jmin(fStartNorm, fEndNorm - 0.01f) * w;
         const float ex = juce::jmax(fEndNorm, fStartNorm + 0.01f) * w;
+        const float spanPx = juce::jmax(2.0f, ex - sx);
+        const float fiX = sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f);
+        const float foX = ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f);
+        const float fadeTopY = 26.0f;
+
+        const bool nearFade = (e.position.getDistanceFrom({ fiX, fadeTopY }) < 10.0f)
+                           || (e.position.getDistanceFrom({ foX, fadeTopY }) < 10.0f);
         const bool nearMarker = (std::abs(e.position.x - sx) < 9.0f) || (std::abs(e.position.x - ex) < 9.0f);
-        setMouseCursor(nearMarker ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+        setMouseCursor((nearFade || nearMarker) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -116127,7 +116207,18 @@ public:
         const float w = juce::jmax(1.0f, static_cast<float>(getWidth()));
         const float sx = juce::jmin(fStartNorm, fEndNorm - 0.01f) * w;
         const float ex = juce::jmax(fEndNorm, fStartNorm + 0.01f) * w;
-        fDragTarget = (std::abs(e.position.x - sx) <= std::abs(e.position.x - ex)) ? DragTarget::Start : DragTarget::End;
+        const float spanPx = juce::jmax(2.0f, ex - sx);
+        const float fiX = sx + (fFadeInSec / 0.5f) * (spanPx * 0.45f);
+        const float foX = ex - (fFadeOutSec / 0.5f) * (spanPx * 0.45f);
+        const float fadeTopY = 26.0f;
+
+        if (e.position.getDistanceFrom({ fiX, fadeTopY }) < 11.0f) {
+            fDragTarget = DragTarget::FadeIn;
+        } else if (e.position.getDistanceFrom({ foX, fadeTopY }) < 11.0f) {
+            fDragTarget = DragTarget::FadeOut;
+        } else {
+            fDragTarget = (std::abs(e.position.x - sx) <= std::abs(e.position.x - ex)) ? DragTarget::Start : DragTarget::End;
+        }
         applyDragAtX(e.position.x);
     }
 
@@ -116144,7 +116235,7 @@ public:
     }
 
 private:
-    enum class DragTarget { None, Start, End };
+    enum class DragTarget { None, Start, End, FadeIn, FadeOut };
     struct GrainParticle { float x; float y; float life; };
 
     void drawMarker(juce::Graphics& g, const juce::Rectangle<float>& b, float xPos, const juce::String& label, bool isStart)
@@ -116169,11 +116260,24 @@ private:
 
     void applyDragAtX(float x)
     {
-        const float norm = juce::jlimit(0.0f, 1.0f, x / juce::jmax(1.0f, static_cast<float>(getWidth())));
+        const float w = juce::jmax(1.0f, static_cast<float>(getWidth()));
+        const float norm = juce::jlimit(0.0f, 1.0f, x / w);
         if (fDragTarget == DragTarget::Start && onStartChanged) {
             onStartChanged(juce::jlimit(0.0, 0.99, static_cast<double>(norm)));
         } else if (fDragTarget == DragTarget::End && onEndChanged) {
             onEndChanged(juce::jlimit(0.01, 1.0, static_cast<double>(norm)));
+        } else if (fDragTarget == DragTarget::FadeIn && onFadeInChanged) {
+            const float sx = juce::jmin(fStartNorm, fEndNorm - 0.01f) * w;
+            const float ex = juce::jmax(fEndNorm, fStartNorm + 0.01f) * w;
+            const float spanPx = juce::jmax(2.0f, ex - sx);
+            const double sec = juce::jlimit(0.01, 0.5, static_cast<double>(((x - sx) / (spanPx * 0.45f)) * 0.5f));
+            onFadeInChanged(sec);
+        } else if (fDragTarget == DragTarget::FadeOut && onFadeOutChanged) {
+            const float sx = juce::jmin(fStartNorm, fEndNorm - 0.01f) * w;
+            const float ex = juce::jmax(fEndNorm, fStartNorm + 0.01f) * w;
+            const float spanPx = juce::jmax(2.0f, ex - sx);
+            const double sec = juce::jlimit(0.01, 0.5, static_cast<double>(((ex - x) / (spanPx * 0.45f)) * 0.5f));
+            onFadeOutChanged(sec);
         }
     }
 
@@ -116183,6 +116287,13 @@ private:
     float fStartNorm = 0.0f;
     float fEndNorm = 1.0f;
     float fJitterSamples = 500.0f;
+    float fFadeInSec = 0.1f;
+    float fFadeOutSec = 0.1f;
+    bool fIsOneShot = false;
+    float fAdsrA = 0.1f;
+    float fAdsrD = 0.1f;
+    float fAdsrS = 1.0f;
+    float fAdsrR = 0.1f;
     float fTrigFreqHz = 10.0f;
     float fStereo = 0.0f;
     DragTarget fDragTarget = DragTarget::None;
@@ -117151,6 +117262,7 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
             styleButton(fLoopButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
         }
         fLoopButton.repaint();
+        updateWindowHeaderReadout();
     });
 
     styleButton(fReverseButton, ReaperTheme::dialBody, ReaperTheme::dialRim, ReaperTheme::textLabel);
@@ -117181,6 +117293,12 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
     };
     fWaveformDisplay.onEndChanged = [this](double v) {
         fEndSlider.getSlider().setValue(v, juce::sendNotificationSync);
+    };
+    fWaveformDisplay.onFadeInChanged = [this](double v) {
+        fFadeInKnob.getSlider().setValue(v, juce::sendNotificationSync);
+    };
+    fWaveformDisplay.onFadeOutChanged = [this](double v) {
+        fFadeOutKnob.getSlider().setValue(v, juce::sendNotificationSync);
     };
 
     auto syncVisuals = [this] { updateWindowHeaderReadout(); };
@@ -117237,8 +117355,8 @@ FaustPlugInAudioProcessorEditor::FaustPlugInAudioProcessorEditor (FaustPlugInAud
     fParamBinder.bindSlider("Decay (One-shot)", fOneshootDecayKnob.getSlider(), syncVisuals);
     fParamBinder.bindSlider("Sustain(One-shot)", fOneshootSustainKnob.getSlider(), syncVisuals);
     fParamBinder.bindSlider("Release (One-shot)", fOneshootReleaseKnob.getSlider(), syncVisuals);
-    fParamBinder.bindSlider("Temps fade in", fFadeInKnob.getSlider());
-    fParamBinder.bindSlider("Temps fade out", fFadeOutKnob.getSlider());
+    fParamBinder.bindSlider("Temps fade in", fFadeInKnob.getSlider(), syncVisuals);
+    fParamBinder.bindSlider("Temps fade out", fFadeOutKnob.getSlider(), syncVisuals);
 
     // Card 4: Pitch, Stereo & Volume
     fPitchCardTitle.setText("4. PITCH & SORTIE", juce::dontSendNotification);
@@ -117298,6 +117416,14 @@ void FaustPlugInAudioProcessorEditor::updateWindowHeaderReadout()
         juce::dontSendNotification);
 
     fWaveformDisplay.setGranularParams(startVal, endVal, jitterVal, trigVal, stereoVal);
+    fWaveformDisplay.setFadeAndAdsrParams(
+        static_cast<float>(fFadeInKnob.getSlider().getValue()),
+        static_cast<float>(fFadeOutKnob.getSlider().getValue()),
+        fLoopButton.getToggleState(),
+        static_cast<float>(fOneshootAttackKnob.getSlider().getValue()),
+        static_cast<float>(fOneshootDecayKnob.getSlider().getValue()),
+        static_cast<float>(fOneshootSustainKnob.getSlider().getValue()),
+        static_cast<float>(fOneshootReleaseKnob.getSlider().getValue()));
     fEnvelopePreview.setAttackRelease(attackVal, releaseVal);
     fAdsrPreview.setAdsr(adsrA, adsrD, adsrS, adsrR);
 
